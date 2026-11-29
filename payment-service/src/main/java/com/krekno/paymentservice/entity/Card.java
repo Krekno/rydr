@@ -1,12 +1,6 @@
-package com.krekno.paymentservice;
+package com.krekno.paymentservice.entity;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
-import lombok.AccessLevel;
+import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -44,6 +38,13 @@ public class Card {
 
     @Column(name = "alias", nullable = false, length = 50)
     private String alias;
+
+    @Column(name = "is_default", nullable = false)
+    private Boolean isDefault;
+
+    @ManyToOne
+    @JoinColumn(name = "buyer_id")
+    private Buyer buyer;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
