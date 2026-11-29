@@ -21,7 +21,7 @@ services:
       - rydr-network
 
   redis:
-    image: redis:7-alpine
+    image: redis:8.2-alpine
     container_name: rydr-redis
     ports:
       - "6379:6379"
