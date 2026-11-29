@@ -32,6 +32,8 @@ spring:
       value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
 rsa:
   public-key: classpath:certs/public-key.pem
+aes:
+  key: ${AES_ENCRYPTION_KEY}
 iyzico:
   api-key: ${IYZICO_API_KEY}
   secret-key: ${IYZICO_SECRET_KEY}
