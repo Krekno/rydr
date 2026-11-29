@@ -226,7 +226,9 @@ public class TripService {
                 "trip-completed",
                 new TripCompletedEvent(
                         UUID.randomUUID(),
-                        trip.getId()
+                        trip.getId(),
+                        trip.getCustomerId(),
+                        trip.getFare()
                 )
         );
 
