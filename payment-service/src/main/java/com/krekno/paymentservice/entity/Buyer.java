@@ -23,8 +23,11 @@ public class Buyer {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(name = "user_id", nullable = false)
+    @Column(name = "user_id", nullable = false, unique = true)
     private UUID userId;
+
+    @Column(name = "card_user_key", unique = true)
+    private String cardUserKey;
 
     @NotBlank
     @Column(name = "name", nullable = false, length = 100)
@@ -54,12 +57,4 @@ public class Buyer {
 
     @Column(name = "country", length = 100)
     private String country;
-
-    @CreationTimestamp
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private Instant createdAt;
-
-    @UpdateTimestamp
-    @Column(name = "updated_at")
-    private Instant updatedAt;
 }
