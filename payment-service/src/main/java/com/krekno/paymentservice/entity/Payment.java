@@ -1,6 +1,5 @@
 package com.krekno.paymentservice.entity;
 
-import com.krekno.paymentservice.entity.enums.PaymentStatus;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -17,41 +16,33 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 public class Payment {
-
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(name = "trip_id", nullable = false)
+    @Column(name = "trip_id", nullable = false, unique = true)
     private UUID tripId;
 
     @Column(name = "passenger_id", nullable = false)
     private UUID passengerId;
 
-    @Column(nullable = false, precision = 12, scale = 2)
+    @Column(precision = 12, scale = 2)
     private BigDecimal amount;
 
-    @Column(nullable = false, length = 3)
+    @Column(length = 3)
     private String currency = "TRY";
-
-    @Column(unique = true)
-    private String iyzicoToken;
 
     private String iyzicoPaymentId;
 
     private String conversationId;
 
-    private String paymentPageUrl;
-
-    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private PaymentStatus status;
+    private String status;
 
-    private String providerPaymentId;
+    private String ErrorCode;
 
-    private String failureReason;
+    private String ErrorMessage;
 
     @CreationTimestamp
     private Instant createdAt;
-
 }
