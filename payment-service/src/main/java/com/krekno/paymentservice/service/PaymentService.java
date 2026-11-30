@@ -85,6 +85,8 @@ public class PaymentService {
         }
 
         Payment payment = new Payment();
+        payment.setTripId(event.tripId());
+        payment.setPassengerId(event.userId());
 
         if (iyzicoPayment.getStatus().equals("success")) {
             payment.setIyzicoPaymentId(iyzicoPayment.getPaymentId());
