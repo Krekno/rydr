@@ -33,8 +33,8 @@ public class LocationService {
     @Value("${location.geo-key:rydr:drivers:geo}")
     private String geoKey;
 
-    @Value("${location.meta-prefix:rydr:drivers:meta:}")
-    private String metaPrefix;
+    @Value("${location.meta-key:rydr:drivers:meta}")
+    private String metaKey;
 
     @Value("${location.heartbeat-timeout-seconds:60}")
     private long heartbeatTimeoutSeconds;
@@ -55,8 +55,8 @@ public class LocationService {
                 request.activeTripId(),
                 now);
 
-        String metaKey = metaPrefix + driverIdStr;
-        redisTemplate.opsForValue().set(metaKey, details, Duration.ofSeconds(heartbeatTimeoutSeconds));
+        redisTemplate.opsForHash().put(metaKey, driverIdStr, details);
+        redisTemplate.opsForHash().expire(metaKey, Duration.ofSeconds(heartbeatTimeoutSeconds), List.of(driverIdStr));
 
         DriverLocationEvent event = new DriverLocationEvent(request.driverId(),
                 request.latitude(),
@@ -97,9 +97,8 @@ public class LocationService {
 
         for (GeoResult<RedisGeoCommands.GeoLocation<Object>> result : results) {
             String driverIdStr = result.getContent().getName().toString();
-            String metaKey = metaPrefix + driverIdStr;
 
-            Object metadata = redisTemplate.opsForValue().get(metaKey);
+            Object metadata = redisTemplate.opsForHash().get(metaKey, driverIdStr);
             if (!(metadata instanceof DriverLocationDetails details)) {
                 redisTemplate.opsForZSet().remove(geoKey, driverIdStr);
                 continue;
@@ -123,8 +122,7 @@ public class LocationService {
     }
 
     public Optional<DriverLocationDetails> getDriverLocation(UUID driverId) {
-        String metaKey = metaPrefix + driverId.toString();
-        Object metaObj = redisTemplate.opsForValue().get(metaKey);
+        Object metaObj = redisTemplate.opsForHash().get(metaKey, driverId.toString());
         if (metaObj instanceof DriverLocationDetails details) {
             return Optional.of(details);
         }
@@ -148,13 +146,14 @@ public class LocationService {
     public void setDriverOffline(UUID driverId) {
         String driverIdStr = driverId.toString();
         redisTemplate.opsForZSet().remove(geoKey, driverIdStr);
-        redisTemplate.delete(metaPrefix + driverIdStr);
+        redisTemplate.opsForHash().delete(metaKey, driverIdStr);
         log.info("Driver {} is now OFFLINE and removed from location index", driverIdStr);
     }
 
     @KafkaListener(topics = "driver-status", groupId = "location-service-driver-status-updater")
     public void setDriverActiveTrip(DriverStatusEvent event) {
-        Object metadata = redisTemplate.opsForValue().get(metaPrefix + event.driverId());
+        String driverIdStr = event.driverId().toString();
+        Object metadata = redisTemplate.opsForHash().get(metaKey, driverIdStr);
         if (!(metadata instanceof DriverLocationDetails details)) {
             log.debug("Ignoring status for driver {} without a current location heartbeat", event.driverId());
             return;
@@ -170,7 +169,8 @@ public class LocationService {
                 details.lastSeen()
         );
 
-        redisTemplate.opsForValue().set(metaPrefix + event.driverId(), updated);
+        redisTemplate.opsForHash().put(metaKey, driverIdStr, updated);
+        redisTemplate.opsForHash().expire(metaKey, Duration.ofSeconds(heartbeatTimeoutSeconds), List.of(driverIdStr));
     }
 }
 
