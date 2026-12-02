@@ -45,8 +45,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> {
                     auth.requestMatchers("/error/**").permitAll();
                     auth.requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/refresh").permitAll();
-                    auth.requestMatchers("/actuator/**").permitAll();
+                    auth.requestMatchers("/actuator/health").permitAll();
                     auth.requestMatchers("/api/admin/**").hasRole("ADMIN");
+                    auth.requestMatchers("/api/internal/**").hasAnyRole("ADMIN", "INTERNAL");
                     auth.anyRequest().authenticated();
                 })
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

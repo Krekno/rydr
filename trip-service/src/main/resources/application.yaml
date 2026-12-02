@@ -12,9 +12,9 @@ spring:
     database: postgresql
     database-platform: org.hibernate.dialect.PostgreSQLDialect
   datasource:
-    url: ${DB_USER_URL:jdbc:postgresql://localhost:5432/trips}
-    username: ${DB_USER_USERNAME:postgres}
-    password: ${DB_USER_PASSWORD:postgres}
+    url: ${DB_TRIP_URL:${DB_USER_URL:jdbc:postgresql://localhost:5432/trips}}
+    username: ${DB_TRIP_USERNAME:${DB_USER_USERNAME:postgres}}
+    password: ${DB_TRIP_PASSWORD:${DB_USER_PASSWORD:postgres}}
   config:
     import: "optional:configserver:"
   web:
@@ -24,12 +24,16 @@ spring:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
     consumer:
       group-id: trip-service
       auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "com.krekno.*"
+        spring.json.value.default.type: com.krekno.tripservice.dto.AssignDriverRequest
+        spring.json.use.type.headers: false
 rsa:
   public-key: classpath:certs/public-key.pem
 osrm:

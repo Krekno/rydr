@@ -70,6 +70,14 @@ public class DriverService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Driver must be verified to go online");
         }
 
+        if (driver.getStatus() == DriverStatus.ON_TRIP) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cannot change status while on a trip");
+        }
+
+        if (newStatus == DriverStatus.ON_TRIP) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot manually set status to ON_TRIP");
+        }
+
         driver.setStatus(newStatus);
         driverRepository.save(driver);
         return mapToDto(driver);

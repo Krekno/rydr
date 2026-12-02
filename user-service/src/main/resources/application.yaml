@@ -21,13 +21,22 @@ spring:
     error:
       include-message: always
   kafka:
-    bootstrap-servers: localhost:9092
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+    consumer:
+      group-id: DriverStatus
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "com.krekno.*"
+        spring.json.value.default.type: com.krekno.userservice.dto.event.DriverStatusEvent
+        spring.json.use.type.headers: false
 rsa:
-  private-key: classpath:certs/private-key.pem
-  public-key: classpath:certs/public-key.pem
+  private-key: ${RSA_PRIVATE_KEY:classpath:certs/private-key.pem}
+  public-key: ${RSA_PUBLIC_KEY:classpath:certs/public-key.pem}
 server:
   port: 8000
 eureka:

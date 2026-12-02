@@ -1,8 +1,9 @@
 package com.krekno.tripservice.controller;
 
 import com.krekno.tripservice.dto.CreateTripRequest;
-import com.krekno.tripservice.entity.Trip;
+import com.krekno.tripservice.dto.TripResponse;
 import com.krekno.tripservice.service.TripService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -18,44 +19,52 @@ public class TripController {
 
     private final TripService tripService;
 
-    @PostMapping()
-    public ResponseEntity<Trip> createTrip(
-            @RequestBody CreateTripRequest request,
+    @PostMapping
+    public ResponseEntity<TripResponse> createTrip(
+            @RequestBody @Valid CreateTripRequest request,
             @AuthenticationPrincipal Jwt jwt
     ) {
-        return ResponseEntity.ok(tripService.createTrip(request, jwt));
+        return ResponseEntity.ok(TripResponse.from(tripService.createTrip(request, jwt)));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<TripResponse> getTrip(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        return ResponseEntity.ok(TripResponse.from(tripService.getTrip(id, jwt)));
     }
 
     @PostMapping("/arrived/{id}")
-    public ResponseEntity<Trip> arriveAtPickup(
+    public ResponseEntity<TripResponse> arriveAtPickup(
             @PathVariable UUID id,
             @AuthenticationPrincipal Jwt jwt
     ) {
-        return ResponseEntity.ok(tripService.arriveAtPickup(id, jwt));
+        return ResponseEntity.ok(TripResponse.from(tripService.arriveAtPickup(id, jwt)));
     }
 
     @PostMapping("/start/{id}")
-    public ResponseEntity<Trip> startTrip(
+    public ResponseEntity<TripResponse> startTrip(
             @PathVariable UUID id,
             @AuthenticationPrincipal Jwt jwt
     ) {
-        return ResponseEntity.ok(tripService.startTrip(id, jwt));
+        return ResponseEntity.ok(TripResponse.from(tripService.startTrip(id, jwt)));
     }
 
     @PostMapping("/cancel/{id}")
-    public ResponseEntity<Trip> cancelTrip(
+    public ResponseEntity<TripResponse> cancelTrip(
             @PathVariable UUID id,
             @AuthenticationPrincipal Jwt jwt
     ) {
-        return ResponseEntity.ok(tripService.cancelTrip(id, jwt));
+        return ResponseEntity.ok(TripResponse.from(tripService.cancelTrip(id, jwt)));
     }
 
     @PostMapping("/complete/{id}")
-    public ResponseEntity<Trip> completeTrip(
+    public ResponseEntity<TripResponse> completeTrip(
             @PathVariable UUID id,
             @AuthenticationPrincipal Jwt jwt
     ) {
-        return ResponseEntity.ok(tripService.completeTrip(id, jwt));
+        return ResponseEntity.ok(TripResponse.from(tripService.completeTrip(id, jwt)));
     }
 
 }

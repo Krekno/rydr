@@ -18,7 +18,7 @@ public interface RatingRepository extends JpaRepository<Rating, UUID> {
     boolean existsByTripId(UUID tripId);
 
     @Query("""
-            SELECT AVG(r.score)
+            SELECT COALESCE(AVG(r.score), 0.0)
             FROM Rating r
             WHERE r.driverId = :driverId
             """)

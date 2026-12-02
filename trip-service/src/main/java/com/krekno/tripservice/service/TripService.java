@@ -11,15 +11,20 @@ import com.krekno.tripservice.entity.enums.TripStatus;
 import com.krekno.tripservice.repository.TripRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
-import java.util.Objects;
+import java.time.Instant;
 import java.util.Arrays;
+import java.util.Objects;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class TripService {
@@ -31,6 +36,10 @@ public class TripService {
 
     @Transactional
     public Trip createTrip(CreateTripRequest request, Jwt jwt) {
+        String scope = jwt.getClaimAsString("scope");
+        if (!hasRole(scope, "ROLE_USER")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only users can request a trip");
+        }
 
         OsrmResponse.Route route = osrmService.calculateRoute(
                 request.pickupLatitude(),
@@ -76,16 +85,34 @@ public class TripService {
         return trip;
     }
 
+    public Trip getTrip(UUID tripId, Jwt jwt) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Trip not found"));
+
+        UUID userId = getUserId(jwt);
+        if (!userId.equals(trip.getCustomerId()) && !userId.equals(trip.getDriverId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not authorized to view this trip");
+        }
+
+        return trip;
+    }
+
     @KafkaListener(topics = "driver-match", groupId = "DriverAssignment")
     @Transactional
     public void assignDriver(AssignDriverRequest request) {
 
-        if (request.driverId() == null || request.tripId() == null) {
-            throw new IllegalArgumentException("Invalid driver assignment");
+        if (request == null || request.driverId() == null || request.tripId() == null) {
+            log.warn("Ignoring invalid driver assignment: {}", request);
+            return;
         }
 
         Trip trip = tripRepository.findById(request.tripId())
-                .orElseThrow(() -> new RuntimeException("Trip not found"));
+                .orElse(null);
+
+        if (trip == null) {
+            log.warn("Trip not found for driver assignment tripId={}", request.tripId());
+            return;
+        }
 
         if (trip.getStatus() != TripStatus.REQUESTED) {
             return;
@@ -103,10 +130,28 @@ public class TripService {
         );
     }
 
-    @KafkaListener(topics = "trip-unmatched", groupId = "trip-service-unmatched")
+    @KafkaListener(
+            topics = "trip-unmatched",
+            groupId = "trip-service-unmatched",
+            properties = {
+                    "value.deserializer=org.apache.kafka.common.serialization.StringDeserializer"
+            }
+    )
     @Transactional
-    public void markTripUnmatched(String tripId) {
-        tripRepository.findById(UUID.fromString(tripId)).ifPresent(trip -> {
+    public void markTripUnmatched(String rawTripId) {
+        if (rawTripId == null || rawTripId.isBlank()) {
+            log.warn("Ignoring empty trip-unmatched event");
+            return;
+        }
+        String normalized = rawTripId.trim().replace("\"", "");
+        UUID tripId;
+        try {
+            tripId = UUID.fromString(normalized);
+        } catch (IllegalArgumentException e) {
+            log.warn("Ignoring invalid tripId in trip-unmatched event: {}", rawTripId);
+            return;
+        }
+        tripRepository.findById(tripId).ifPresent(trip -> {
             if (trip.getStatus() == TripStatus.REQUESTED) {
                 trip.setStatus(TripStatus.NO_DRIVER_AVAILABLE);
             }
@@ -119,14 +164,14 @@ public class TripService {
         UUID driverId = getUserId(jwt);
 
         Trip trip = tripRepository.findById(tripId)
-                .orElseThrow(() -> new RuntimeException("Trip not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Trip not found"));
 
         if (trip.getStatus() != TripStatus.DRIVER_ASSIGNED) {
-            throw new IllegalStateException("Trip is not awaiting driver arrival");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Trip is not awaiting driver arrival");
         }
 
         if (!driverId.equals(trip.getDriverId())) {
-            throw new SecurityException("Only the assigned driver can complete the trip");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the assigned driver can mark arrival");
         }
 
         trip.setStatus(TripStatus.DRIVER_ARRIVED);
@@ -140,17 +185,18 @@ public class TripService {
         UUID driverId = getUserId(jwt);
 
         Trip trip = tripRepository.findById(tripId)
-                .orElseThrow(() -> new RuntimeException("Trip not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Trip not found"));
 
         if (trip.getStatus() != TripStatus.DRIVER_ARRIVED) {
-            throw new IllegalStateException("Driver has not arrived");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Driver has not arrived");
         }
 
         if (!driverId.equals(trip.getDriverId())) {
-            throw new SecurityException("Only the assigned driver can complete the trip");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the assigned driver can start the trip");
         }
 
         trip.setStatus(TripStatus.IN_PROGRESS);
+        trip.setStartedAt(Instant.now());
 
         return trip;
     }
@@ -159,7 +205,7 @@ public class TripService {
     public Trip cancelTrip(UUID tripId, Jwt jwt) {
 
         Trip trip = tripRepository.findById(tripId)
-                .orElseThrow(() -> new RuntimeException("Trip not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Trip not found"));
 
         UUID userId = getUserId(jwt);
 
@@ -169,17 +215,18 @@ public class TripService {
         boolean authorized = customer || driver;
 
         if (!authorized) {
-            throw new SecurityException("Not authorized");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not authorized");
         }
 
         if (trip.getStatus() != TripStatus.REQUESTED &&
                 trip.getStatus() != TripStatus.DRIVER_ASSIGNED &&
                 trip.getStatus() != TripStatus.DRIVER_ARRIVED &&
-                trip.getStatus() != TripStatus.IN_PROGRESS) {
-            throw new IllegalStateException("Trip cannot be cancelled");
+                !(driver && trip.getStatus() == TripStatus.IN_PROGRESS)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Trip cannot be cancelled");
         }
 
         trip.setStatus(TripStatus.CANCELLED);
+        trip.setCancelledAt(Instant.now());
 
         if (trip.getDriverId() != null) {
             publishDriverStatus(
@@ -200,19 +247,20 @@ public class TripService {
     public Trip completeTrip(UUID tripId, Jwt jwt) {
 
         Trip trip = tripRepository.findById(tripId)
-                .orElseThrow(() -> new RuntimeException("Trip not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Trip not found"));
 
         UUID driverId = getUserId(jwt);
 
         if (!driverId.equals(trip.getDriverId())) {
-            throw new SecurityException("Only the assigned driver can complete the trip");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the assigned driver can complete the trip");
         }
 
         if (trip.getStatus() != TripStatus.IN_PROGRESS) {
-            throw new IllegalStateException("Trip is not in progress");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Trip is not in progress");
         }
 
         trip.setStatus(TripStatus.COMPLETED);
+        trip.setCompletedAt(Instant.now());
 
         publishDriverStatus(
                 trip,

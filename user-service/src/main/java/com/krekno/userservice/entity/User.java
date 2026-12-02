@@ -38,7 +38,7 @@ public class User {
     @NotBlank(message = "password can't be empty")
     private String password;
 
-    @Column(name = "phone_number", nullable = false)
+    @Column(name = "phone_number", nullable = false, unique = true)
     @NotBlank(message = "phone can't be empty")
     private String phoneNumber;
 

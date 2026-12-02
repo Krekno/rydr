@@ -149,7 +149,6 @@ class UserServiceTest {
         UserDto expected = new UserDto(user.getId(), "Ada", "Lovelace", user.getEmail(), user.getPhoneNumber(), "ROLE_USER");
 
         assertEquals(expected, service.getUserProfile(authentication));
-        assertEquals(expected, service.user(authentication));
         assertEquals(expected, service.getUserById(user.getId()));
     }
 

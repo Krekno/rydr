@@ -7,11 +7,15 @@ import com.krekno.ratingservice.entity.dto.UpdateRatingRequest;
 import com.krekno.ratingservice.exception.RatingNotFoundException;
 import com.krekno.ratingservice.repository.RatingRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -23,10 +27,19 @@ public class RatingService {
 
     @Transactional
     public Rating createRating(CreateRatingRequest request, Jwt jwt) {
+        String scope = jwt.getClaimAsString("scope");
+        if (!hasRole(scope, "ROLE_USER")) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only users can submit ratings"
+            );
+        }
+
         UUID customerId = getUserId(jwt);
 
         if (ratingRepository.existsByTripId(request.tripId())) {
-            throw new IllegalStateException(
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
                     "A rating already exists for this trip"
             );
         }
@@ -92,15 +105,20 @@ public class RatingService {
 
     private void verifyOwnership(Rating rating, UUID customerId) {
         if (!rating.getCustomerId().equals(customerId)) {
-            throw new SecurityException(
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
                     "You are not authorized to modify this rating"
             );
         }
     }
 
+    private boolean hasRole(String scope, String role) {
+        return scope != null && Arrays.asList(scope.split("\\s+")).contains(role);
+    }
+
     private UUID getUserId(Jwt jwt) {
-        String subject = jwt.getSubject();
-        assert subject != null;
-        return UUID.fromString(subject);
+        return UUID.fromString(
+                Objects.requireNonNull(jwt.getSubject())
+        );
     }
 }

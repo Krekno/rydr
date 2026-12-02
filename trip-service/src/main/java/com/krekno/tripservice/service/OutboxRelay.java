@@ -3,10 +3,12 @@ package com.krekno.tripservice.service;
 import com.krekno.tripservice.entity.OutboxEvent;
 import com.krekno.tripservice.repository.OutboxEventRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class OutboxRelay {
@@ -33,9 +35,7 @@ public class OutboxRelay {
                 outboxRepository.save(event);
 
             } catch (Exception e) {
-                System.err.println(
-                        "Failed to publish outbox event: " + event.getId()
-                );
+                log.error("Failed to publish outbox event: {}", event.getId(), e);
             }
         }
     }

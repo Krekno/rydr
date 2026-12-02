@@ -8,11 +8,13 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 import java.util.Base64;
 
 @Service
 public class EncryptionService {
 
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private final SecretKeySpec secretKey;
 
     public EncryptionService(
@@ -27,7 +29,7 @@ public class EncryptionService {
     public String encrypt(String plaintext) {
         try {
             byte[] iv = new byte[12];
-            java.security.SecureRandom.getInstanceStrong().nextBytes(iv);
+            SECURE_RANDOM.nextBytes(iv);
 
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
 

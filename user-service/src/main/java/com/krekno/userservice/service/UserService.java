@@ -83,10 +83,6 @@ public class UserService {
         return mapToDto(user);
     }
 
-    public UserDto user(Authentication authentication) {
-        return getUserProfile(authentication);
-    }
-
     @Transactional
     public UserDto updateProfile(Authentication authentication, UpdateUserRequest request) {
         User user = userRepository.findById(UUID.fromString(authentication.getName()))
@@ -109,6 +105,15 @@ public class UserService {
     public UserDto updateUser(Authentication authentication, RegisterDto registerDto) {
         User user = userRepository.findById(UUID.fromString(authentication.getName()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        if (!user.getEmail().equals(registerDto.email()) &&
+                userRepository.existsByEmail(registerDto.email())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already exists");
+        }
+        if (!user.getPhoneNumber().equals(registerDto.phoneNumber()) &&
+                userRepository.existsByPhoneNumber(registerDto.phoneNumber())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Phone number already exists");
+        }
 
         user.setFirstName(registerDto.firstName());
         user.setLastName(registerDto.lastName());

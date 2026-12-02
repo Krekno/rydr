@@ -106,13 +106,25 @@ class DriverServiceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(DriverStatus.class)
+    @EnumSource(value = DriverStatus.class, names = "ON_TRIP", mode = EnumSource.Mode.EXCLUDE)
     void verifiedDriverCanChangeStatus(DriverStatus status) {
         driver.setIsVerified(true);
         when(repository.findByUserId(user.getId())).thenReturn(Optional.of(driver));
 
         assertEquals(status, service.updateStatus(authentication, status).status());
         verify(repository).save(driver);
+    }
+
+    @Test
+    void verifiedDriverCannotManuallySetOnTripOrChangeWhileOnTrip() {
+        driver.setIsVerified(true);
+        when(repository.findByUserId(user.getId())).thenReturn(Optional.of(driver));
+
+        assertStatus(HttpStatus.BAD_REQUEST, () -> service.updateStatus(authentication, DriverStatus.ON_TRIP));
+
+        driver.setStatus(DriverStatus.ON_TRIP);
+        assertStatus(HttpStatus.CONFLICT, () -> service.updateStatus(authentication, DriverStatus.OFFLINE));
+        verify(repository, never()).save(any());
     }
 
     @Test

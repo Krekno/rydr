@@ -9,11 +9,13 @@ import com.krekno.paymentservice.repository.BuyerRepository;
 import com.krekno.paymentservice.repository.CardRepository;
 import com.krekno.paymentservice.repository.PaymentRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class PaymentService {
@@ -30,7 +32,8 @@ public class PaymentService {
     public Payment createPayment(TripCompletedEvent event) {
 
         if (paymentRepository.existsByTripId(event.tripId())) {
-            throw new RuntimeException("trip is already paid for");
+            log.warn("Trip {} is already paid for; ignoring duplicate event", event.tripId());
+            return null;
         }
 
         Buyer buyer = buyerRepository.findByUserId(event.userId())

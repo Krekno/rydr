@@ -1,8 +1,8 @@
 
 package com.krekno.ratingservice.controller;
 
-import com.krekno.ratingservice.entity.Rating;
 import com.krekno.ratingservice.entity.dto.CreateRatingRequest;
+import com.krekno.ratingservice.entity.dto.RatingResponse;
 import com.krekno.ratingservice.entity.dto.UpdateRatingRequest;
 import com.krekno.ratingservice.service.RatingService;
 import jakarta.validation.Valid;
@@ -24,21 +24,21 @@ public class RatingController {
     private final RatingService ratingService;
 
     @PostMapping
-    public ResponseEntity<Rating> createRating(
+    public ResponseEntity<RatingResponse> createRating(
             @Valid @RequestBody CreateRatingRequest request,
             @AuthenticationPrincipal Jwt jwt
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ratingService.createRating(request, jwt));
+                .body(RatingResponse.from(ratingService.createRating(request, jwt)));
     }
 
     @PutMapping
-    public ResponseEntity<Rating> updateRating(
+    public ResponseEntity<RatingResponse> updateRating(
             @Valid @RequestBody UpdateRatingRequest request,
             @AuthenticationPrincipal Jwt jwt
     ) {
         return ResponseEntity.ok(
-                ratingService.updateRating(request, jwt)
+                RatingResponse.from(ratingService.updateRating(request, jwt))
         );
     }
 
@@ -52,20 +52,24 @@ public class RatingController {
     }
 
     @GetMapping("/customer")
-    public ResponseEntity<List<Rating>> getMyRatings(
+    public ResponseEntity<List<RatingResponse>> getMyRatings(
             @AuthenticationPrincipal Jwt jwt
     ) {
         return ResponseEntity.ok(
-                ratingService.getAllRatingsByCustomerId(jwt)
+                ratingService.getAllRatingsByCustomerId(jwt).stream()
+                        .map(RatingResponse::from)
+                        .toList()
         );
     }
 
     @GetMapping("/driver/{driverId}")
-    public ResponseEntity<List<Rating>> getDriverRatings(
+    public ResponseEntity<List<RatingResponse>> getDriverRatings(
             @PathVariable UUID driverId
     ) {
         return ResponseEntity.ok(
-                ratingService.getAllRatingsByDriverId(driverId)
+                ratingService.getAllRatingsByDriverId(driverId).stream()
+                        .map(RatingResponse::from)
+                        .toList()
         );
     }
 
@@ -79,11 +83,11 @@ public class RatingController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Rating> getRatingById(
+    public ResponseEntity<RatingResponse> getRatingById(
             @PathVariable UUID id
     ) {
         return ResponseEntity.ok(
-                ratingService.getRatingById(id)
+                RatingResponse.from(ratingService.getRatingById(id))
         );
     }
 }
