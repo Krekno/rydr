@@ -30,6 +30,10 @@ spring:
       auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "com.krekno.*"
+        spring.json.value.default.type: com.krekno.paymentservice.entity.dto.event.TripCompletedEvent
+        spring.json.use.type.headers: false
 rsa:
   public-key: classpath:certs/public-key.pem
 aes:
