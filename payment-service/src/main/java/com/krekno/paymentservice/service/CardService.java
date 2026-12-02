@@ -8,9 +8,11 @@ import com.krekno.paymentservice.repository.BuyerRepository;
 import com.krekno.paymentservice.repository.CardRepository;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.NonNull;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Objects;
@@ -28,7 +30,7 @@ public class CardService {
     public Card createCardDispatch(CreateCardRequest request, Jwt jwt) {
         UUID userId = getUserId(jwt);
         Buyer buyer = buyerRepository.findByUserId(userId)
-                .orElseThrow(() -> new IllegalStateException("userId not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "userId not found"));
 
         return buyer.getCardUserKey() != null && !buyer.getCardUserKey().isBlank()
                 ? createCard(request, jwt)
@@ -39,7 +41,7 @@ public class CardService {
     private Card createUserAndCard(CreateCardRequest request, Jwt jwt) {
         UUID userId = getUserId(jwt);
         Buyer buyer = buyerRepository.findByUserId(userId)
-                .orElseThrow(() -> new IllegalStateException("userId not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "userId not found"));
 
         com.iyzipay.model.CardInformation cardInformation = createCardInformation(request);
 
@@ -55,7 +57,7 @@ public class CardService {
     private Card createCard(CreateCardRequest request, Jwt jwt) {
         UUID userId = getUserId(jwt);
         Buyer buyer = buyerRepository.findByUserId(userId)
-                .orElseThrow(() -> new IllegalStateException("userId not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "userId not found"));
 
         com.iyzipay.model.CardInformation cardInformation = createCardInformation(request);
 
@@ -77,10 +79,10 @@ public class CardService {
         UUID userId = getUserId(jwt);
 
         Card card = cardRepository.findById(cardId)
-                .orElseThrow(() -> new IllegalStateException("no card found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "no card found"));
 
         if (!card.getUserId().equals(userId)) {
-            throw new SecurityException("userId doesn't match");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "userId doesn't match");
         }
 
         com.iyzipay.request.DeleteCardRequest request = new com.iyzipay.request.DeleteCardRequest();
@@ -89,12 +91,23 @@ public class CardService {
 
         com.iyzipay.model.Card deleteResponse = com.iyzipay.model.Card.delete(request, iyzicoOptions);
         if (deleteResponse == null || !"success".equals(deleteResponse.getStatus())) {
-            throw new IllegalStateException(
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
                     deleteResponse != null ? deleteResponse.getErrorMessage() : "Empty response from iyzico"
             );
         }
 
+        boolean wasDefault = Boolean.TRUE.equals(card.getIsDefault());
         cardRepository.delete(card);
+
+        if (wasDefault) {
+            cardRepository.findAllByUserId(userId).stream()
+                    .findFirst()
+                    .ifPresent(remaining -> {
+                        remaining.setIsDefault(Boolean.TRUE);
+                        cardRepository.save(remaining);
+                    });
+        }
     }
 
 
@@ -102,7 +115,8 @@ public class CardService {
     private Card createCard(CreateCardRequest request, UUID userId, Buyer buyer, com.iyzipay.request.CreateCardRequest createCardRequest) {
         com.iyzipay.model.Card cardResponse = com.iyzipay.model.Card.create(createCardRequest, iyzicoOptions);
         if (cardResponse == null || !"success".equals(cardResponse.getStatus())) {
-            throw new IllegalStateException(
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
                     cardResponse != null ? cardResponse.getErrorMessage() : "Empty response from iyzico"
             );
         }
