@@ -12,9 +12,9 @@ spring:
     database: postgresql
     database-platform: org.hibernate.dialect.PostgreSQLDialect
   datasource:
-    url: ${DB_PAYMENT_URL:${DB_USER_URL:jdbc:postgresql://localhost:5432/payments}}
-    username: ${DB_PAYMENT_USERNAME:${DB_USER_USERNAME:postgres}}
-    password: ${DB_PAYMENT_PASSWORD:${DB_USER_PASSWORD:postgres}}
+    url: ${DB_PAYMENT_URL:jdbc:postgresql://localhost:5432/payments}
+    username: ${DB_PAYMENT_USERNAME:postgres}
+    password: ${DB_PAYMENT_PASSWORD:postgres}
   config:
     import: "optional:configserver:"
   web:
