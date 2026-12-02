@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.NonNull;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Objects;
@@ -23,12 +24,13 @@ public class CardService {
     private final EncryptionService encryptionService;
     private final Options iyzicoOptions;
 
+    @Transactional
     public Card createCardDispatch(CreateCardRequest request, Jwt jwt) {
         UUID userId = getUserId(jwt);
         Buyer buyer = buyerRepository.findByUserId(userId)
                 .orElseThrow(() -> new IllegalStateException("userId not found"));
 
-        return !buyer.getCardUserKey().isEmpty()
+        return buyer.getCardUserKey() != null && !buyer.getCardUserKey().isBlank()
                 ? createCard(request, jwt)
                 : createUserAndCard(request, jwt);
     }
@@ -67,10 +69,10 @@ public class CardService {
 
     public List<Card> getCards(Jwt jwt) {
         UUID userId = getUserId(jwt);
-        return cardRepository.findAllByUserId(userId)
-                .orElseThrow(() -> new IllegalStateException("no cards found"));
+        return cardRepository.findAllByUserId(userId);
     }
 
+    @Transactional
     public void deleteCard(UUID cardId, Jwt jwt) {
         UUID userId = getUserId(jwt);
 
@@ -82,23 +84,47 @@ public class CardService {
         }
 
         com.iyzipay.request.DeleteCardRequest request = new com.iyzipay.request.DeleteCardRequest();
-        request.setCardToken(card.getCardToken());
-        request.setCardUserKey(card.getCardUserKey());
+        request.setCardToken(encryptionService.decrypt(card.getCardToken()));
+        request.setCardUserKey(encryptionService.decrypt(card.getCardUserKey()));
 
-        com.iyzipay.model.Card.delete(request, iyzicoOptions);
+        com.iyzipay.model.Card deleteResponse = com.iyzipay.model.Card.delete(request, iyzicoOptions);
+        if (deleteResponse == null || !"success".equals(deleteResponse.getStatus())) {
+            throw new IllegalStateException(
+                    deleteResponse != null ? deleteResponse.getErrorMessage() : "Empty response from iyzico"
+            );
+        }
+
+        cardRepository.delete(card);
     }
 
 
     @NonNull
     private Card createCard(CreateCardRequest request, UUID userId, Buyer buyer, com.iyzipay.request.CreateCardRequest createCardRequest) {
         com.iyzipay.model.Card cardResponse = com.iyzipay.model.Card.create(createCardRequest, iyzicoOptions);
+        if (cardResponse == null || !"success".equals(cardResponse.getStatus())) {
+            throw new IllegalStateException(
+                    cardResponse != null ? cardResponse.getErrorMessage() : "Empty response from iyzico"
+            );
+        }
+
+        cardRepository.findAllByUserId(userId).forEach(existing -> {
+            if (Boolean.TRUE.equals(existing.getIsDefault())) {
+                existing.setIsDefault(Boolean.FALSE);
+                cardRepository.save(existing);
+            }
+        });
+
+        String encryptedCardUserKey = encryptionService.encrypt(cardResponse.getCardUserKey());
 
         Card card = new Card();
+        card.setUserId(userId);
         card.setAlias(request.cardAlias());
-        card.setBuyer(buyerRepository.findByUserId(userId).orElseThrow(() -> new IllegalStateException("Buyer not found")));
+        card.setBuyer(buyer);
         card.setCardToken(encryptionService.encrypt(cardResponse.getCardToken()));
-        card.setCardUserKey(encryptionService.encrypt(cardResponse.getCardUserKey()));
-        buyer.setCardUserKey(encryptionService.encrypt(cardResponse.getCardUserKey()));
+        card.setCardUserKey(encryptedCardUserKey);
+
+        buyer.setCardUserKey(encryptedCardUserKey);
+        buyerRepository.save(buyer);
 
         card.setLastFour(cardResponse.getLastFourDigits());
         card.setIsDefault(Boolean.TRUE);
