@@ -34,7 +34,7 @@ rsa:
 location:
   heartbeat-timeout-seconds: 60
   geo-key: "rydr:drivers:geo"
-  meta-prefix: "rydr:drivers:meta:"
+  meta-key: "rydr:drivers:meta"
 
 management:
   endpoints:
