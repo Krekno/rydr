@@ -33,15 +33,15 @@ public class PaymentService {
             throw new RuntimeException("trip is already paid for");
         }
 
-        Buyer buyer = buyerRepository.findById(event.userId())
+        Buyer buyer = buyerRepository.findByUserId(event.userId())
                 .orElseThrow(() -> new IllegalStateException("Buyer not found"));
 
         Card card = cardRepository.findByUserIdAndIsDefaultTrue(event.userId())
                 .orElseThrow(() -> new IllegalStateException("Card not found"));
 
         com.iyzipay.model.PaymentCard paymentCard = new com.iyzipay.model.PaymentCard();
-        paymentCard.setCardUserKey(card.getCardUserKey());
-        paymentCard.setCardToken(card.getCardToken());
+        paymentCard.setCardUserKey(encryptionService.decrypt(card.getCardUserKey()));
+        paymentCard.setCardToken(encryptionService.decrypt(card.getCardToken()));
 
         com.iyzipay.model.Address billingAddress = new com.iyzipay.model.Address();
         billingAddress.setAddress(buyer.getRegistrationAddress());
@@ -88,7 +88,7 @@ public class PaymentService {
         payment.setTripId(event.tripId());
         payment.setPassengerId(event.userId());
 
-        if (iyzicoPayment.getStatus().equals("success")) {
+        if ("success".equals(iyzicoPayment.getStatus())) {
             payment.setIyzicoPaymentId(iyzicoPayment.getPaymentId());
             payment.setConversationId(iyzicoPayment.getConversationId());
             payment.setAmount(iyzicoPayment.getPaidPrice());
@@ -98,7 +98,7 @@ public class PaymentService {
         } else {
             payment.setIyzicoPaymentId(iyzicoPayment.getPaymentId());
             payment.setConversationId(iyzicoPayment.getConversationId());
-            payment.setStatus(iyzicoPayment.getStatus());
+            payment.setStatus(iyzicoPayment.getStatus() != null ? iyzicoPayment.getStatus() : "failure");
             payment.setErrorCode(iyzicoPayment.getErrorCode());
             payment.setErrorMessage(iyzicoPayment.getErrorMessage());
             return paymentRepository.save(payment);
