@@ -5,14 +5,16 @@ spring:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
     consumer:
       group-id: driver-matching
       auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
       properties:
-        spring.json.trusted.packages: com.krekno.matchingservice.dto.event
+        spring.json.trusted.packages: "com.krekno.*"
+        spring.json.value.default.type: com.krekno.matchingservice.dto.event.TripCreatedEvent
+        spring.json.use.type.headers: false
 osrm:
   url: ${OSRM_URL:http://localhost:5000}
 server:
