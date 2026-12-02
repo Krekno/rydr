@@ -30,6 +30,7 @@ public class Payment {
     private BigDecimal amount;
 
     @Column(length = 3)
+    @Builder.Default
     private String currency = "TRY";
 
     private String iyzicoPaymentId;
