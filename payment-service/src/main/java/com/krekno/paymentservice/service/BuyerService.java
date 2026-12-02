@@ -3,10 +3,13 @@ package com.krekno.paymentservice.service;
 import com.krekno.paymentservice.entity.Buyer;
 import com.krekno.paymentservice.entity.dto.BuyerRequest;
 import com.krekno.paymentservice.repository.BuyerRepository;
+import com.krekno.paymentservice.repository.CardRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Objects;
 import java.util.UUID;
@@ -15,6 +18,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class BuyerService {
     private final BuyerRepository buyerRepository;
+    private final CardRepository cardRepository;
     private final EncryptionService encryptionService;
 
     public Buyer saveBuyer(BuyerRequest request, Jwt jwt) {
@@ -40,13 +44,14 @@ public class BuyerService {
         UUID userId = getUserId(jwt);
 
         return buyerRepository.findByUserId(userId)
-                .orElseThrow(() -> new IllegalStateException("buyer not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "buyer not found"));
     }
 
     @Transactional
     public void deleteBuyer(Jwt jwt) {
         UUID userId = getUserId(jwt);
 
+        cardRepository.deleteAllByUserId(userId);
         buyerRepository.deleteByUserId(userId);
     }
 
