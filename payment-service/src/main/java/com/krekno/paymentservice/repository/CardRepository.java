@@ -10,5 +10,5 @@ import java.util.UUID;
 public interface CardRepository extends JpaRepository<Card, UUID> {
     Optional<Card> findByUserIdAndIsDefaultTrue(UUID userId);
 
-    Optional<List<Card>> findAllByUserId(UUID userId);
+    List<Card> findAllByUserId(UUID userId);
 }
