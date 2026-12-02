@@ -9,12 +9,12 @@ import java.util.List;
 
 @FeignClient(
         name = "location-client",
-        url = "${gateway.url:https://localhost:8080}"
+        url = "${gateway.url:http://localhost:8080}"
 )
 public interface LocationClient {
 
-    @GetMapping("/drivers/nearby")
-     List<NearbyDriverResponse> getNearbyDrivers(
+    @GetMapping("/api/locations/drivers/nearby")
+    List<NearbyDriverResponse> getNearbyDrivers(
             @RequestParam double lat,
             @RequestParam double lon,
             @RequestParam(defaultValue = "5.0") double radiusKm,
