@@ -6,6 +6,7 @@ import com.krekno.paymentservice.repository.BuyerRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Objects;
 import java.util.UUID;
@@ -14,6 +15,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class BuyerService {
     private final BuyerRepository buyerRepository;
+    private final EncryptionService encryptionService;
 
     public Buyer saveBuyer(BuyerRequest request, Jwt jwt) {
         UUID userId = getUserId(jwt);
@@ -24,7 +26,7 @@ public class BuyerService {
         buyer.setUserId(userId);
         buyer.setName(request.name());
         buyer.setSurname(request.surname());
-        buyer.setIdentityNumber(request.identityNumber());
+        buyer.setIdentityNumber(encryptionService.encrypt(request.identityNumber()));
         buyer.setEmail(request.email());
         buyer.setGsmNumber(request.gsmNumber());
         buyer.setRegistrationAddress(request.registrationAddress());
@@ -41,6 +43,7 @@ public class BuyerService {
                 .orElseThrow(() -> new IllegalStateException("buyer not found"));
     }
 
+    @Transactional
     public void deleteBuyer(Jwt jwt) {
         UUID userId = getUserId(jwt);
 
