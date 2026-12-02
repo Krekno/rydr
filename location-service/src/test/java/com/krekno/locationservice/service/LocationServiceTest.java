@@ -21,8 +21,8 @@ import org.springframework.data.geo.Metrics;
 import org.springframework.data.geo.Point;
 import org.springframework.data.redis.connection.RedisGeoCommands;
 import org.springframework.data.redis.core.GeoOperations;
+import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -46,7 +46,7 @@ import static org.mockito.Mockito.when;
 class LocationServiceTest {
 
     private static final String GEO_KEY = "test:geo";
-    private static final String META_PREFIX = "test:meta:";
+    private static final String META_KEY = "test:meta";
     private static final long TIMEOUT_SECONDS = 45;
 
     @Mock
@@ -58,7 +58,7 @@ class LocationServiceTest {
     @Mock
     private GeoOperations<String, Object> geoOps;
     @Mock
-    private ValueOperations<String, Object> valueOps;
+    private HashOperations<String, Object, Object> hashOps;
     @Mock
     private ZSetOperations<String, Object> zSetOps;
 
@@ -68,11 +68,11 @@ class LocationServiceTest {
     void setUp() {
         service = new LocationService(redisTemplate, kafkaTemplate, messagingTemplate);
         ReflectionTestUtils.setField(service, "geoKey", GEO_KEY);
-        ReflectionTestUtils.setField(service, "metaPrefix", META_PREFIX);
+        ReflectionTestUtils.setField(service, "metaKey", META_KEY);
         ReflectionTestUtils.setField(service, "heartbeatTimeoutSeconds", TIMEOUT_SECONDS);
 
         lenient().when(redisTemplate.opsForGeo()).thenReturn(geoOps);
-        lenient().when(redisTemplate.opsForValue()).thenReturn(valueOps);
+        lenient().when(redisTemplate.opsForHash()).thenReturn(hashOps);
         lenient().when(redisTemplate.opsForZSet()).thenReturn(zSetOps);
     }
 
@@ -109,7 +109,8 @@ class LocationServiceTest {
         assertEquals(41.0, pointCaptor.getValue().getY());
 
         ArgumentCaptor<Object> metaCaptor = ArgumentCaptor.forClass(Object.class);
-        verify(valueOps).set(eq(META_PREFIX + driverId), metaCaptor.capture(), eq(Duration.ofSeconds(TIMEOUT_SECONDS)));
+        verify(hashOps).put(eq(META_KEY), eq(driverId.toString()), metaCaptor.capture());
+        verify(hashOps).expire(eq(META_KEY), eq(Duration.ofSeconds(TIMEOUT_SECONDS)), eq(List.of(driverId.toString())));
         DriverLocationDetails stored = (DriverLocationDetails) metaCaptor.getValue();
         assertEquals(driverId, stored.driverId());
         assertEquals(41.0, stored.latitude());
@@ -144,7 +145,8 @@ class LocationServiceTest {
         service.updateDriverLocation(request);
 
         ArgumentCaptor<Object> metaCaptor = ArgumentCaptor.forClass(Object.class);
-        verify(valueOps).set(eq(META_PREFIX + driverId), metaCaptor.capture(), any(Duration.class));
+        verify(hashOps).put(eq(META_KEY), eq(driverId.toString()), metaCaptor.capture());
+        verify(hashOps).expire(eq(META_KEY), eq(Duration.ofSeconds(TIMEOUT_SECONDS)), eq(List.of(driverId.toString())));
         DriverLocationDetails stored = (DriverLocationDetails) metaCaptor.getValue();
         assertEquals(0.0f, stored.bearing());
         assertEquals(0.0, stored.speed());
@@ -208,8 +210,8 @@ class LocationServiceTest {
         UUID busy = UUID.randomUUID();
         when(geoOps.radius(eq(GEO_KEY), any(Circle.class), any(RedisGeoCommands.GeoRadiusCommandArgs.class)))
                 .thenReturn(new GeoResults<>(List.of(geoResult(idle, 0.5), geoResult(busy, 1.5))));
-        when(valueOps.get(META_PREFIX + idle)).thenReturn(details(idle, null));
-        when(valueOps.get(META_PREFIX + busy)).thenReturn(details(busy, UUID.randomUUID()));
+        when(hashOps.get(META_KEY, idle.toString())).thenReturn(details(idle, null));
+        when(hashOps.get(META_KEY, busy.toString())).thenReturn(details(busy, UUID.randomUUID()));
 
         List<NearbyDriverResponse> result = service.getNearbyDrivers(41.0, 29.0, 5.0, 10);
 
@@ -231,8 +233,8 @@ class LocationServiceTest {
         UUID far = UUID.randomUUID();
         when(geoOps.radius(eq(GEO_KEY), any(Circle.class), any(RedisGeoCommands.GeoRadiusCommandArgs.class)))
                 .thenReturn(new GeoResults<>(List.of(geoResult(near, 0.2), geoResult(far, 2.0))));
-        when(valueOps.get(META_PREFIX + near)).thenReturn(details(near, null));
-        when(valueOps.get(META_PREFIX + far)).thenReturn(details(far, null));
+        when(hashOps.get(META_KEY, near.toString())).thenReturn(details(near, null));
+        when(hashOps.get(META_KEY, far.toString())).thenReturn(details(far, null));
 
         List<NearbyDriverResponse> result = service.getNearbyDrivers(41.0, 29.0, 5.0, 10);
 
@@ -246,7 +248,7 @@ class LocationServiceTest {
         UUID stale = UUID.randomUUID();
         when(geoOps.radius(eq(GEO_KEY), any(Circle.class), any(RedisGeoCommands.GeoRadiusCommandArgs.class)))
                 .thenReturn(new GeoResults<>(List.of(geoResult(stale, 0.5))));
-        when(valueOps.get(META_PREFIX + stale)).thenReturn(null);
+        when(hashOps.get(META_KEY, stale.toString())).thenReturn(null);
 
         List<NearbyDriverResponse> result = service.getNearbyDrivers(41.0, 29.0, 5.0, 10);
 
@@ -259,7 +261,7 @@ class LocationServiceTest {
         UUID stale = UUID.randomUUID();
         when(geoOps.radius(eq(GEO_KEY), any(Circle.class), any(RedisGeoCommands.GeoRadiusCommandArgs.class)))
                 .thenReturn(new GeoResults<>(List.of(geoResult(stale, 0.5))));
-        when(valueOps.get(META_PREFIX + stale)).thenReturn("invalid metadata");
+        when(hashOps.get(META_KEY, stale.toString())).thenReturn("invalid metadata");
 
         List<NearbyDriverResponse> result = service.getNearbyDrivers(41.0, 29.0, 5.0, 10);
 
@@ -273,7 +275,7 @@ class LocationServiceTest {
     void getDriverLocation_whenMetadataExists_returnsIt() {
         UUID driverId = UUID.randomUUID();
         DriverLocationDetails stored = details(driverId, UUID.randomUUID());
-        when(valueOps.get(META_PREFIX + driverId)).thenReturn(stored);
+        when(hashOps.get(META_KEY, driverId.toString())).thenReturn(stored);
 
         Optional<DriverLocationDetails> result = service.getDriverLocation(driverId);
 
@@ -285,7 +287,7 @@ class LocationServiceTest {
     @Test
     void getDriverLocation_whenMetadataMissing_fallsBackToGeoPosition() {
         UUID driverId = UUID.randomUUID();
-        when(valueOps.get(META_PREFIX + driverId)).thenReturn(null);
+        when(hashOps.get(META_KEY, driverId.toString())).thenReturn(null);
         when(geoOps.position(GEO_KEY, driverId.toString())).thenReturn(List.of(new Point(29.5, 41.5)));
 
         Optional<DriverLocationDetails> result = service.getDriverLocation(driverId);
@@ -304,7 +306,7 @@ class LocationServiceTest {
     @Test
     void getDriverLocation_whenMetadataIsWrongType_fallsBackToGeoPosition() {
         UUID driverId = UUID.randomUUID();
-        when(valueOps.get(META_PREFIX + driverId)).thenReturn("garbage");
+        when(hashOps.get(META_KEY, driverId.toString())).thenReturn("garbage");
         when(geoOps.position(GEO_KEY, driverId.toString())).thenReturn(List.of(new Point(1.0, 2.0)));
 
         Optional<DriverLocationDetails> result = service.getDriverLocation(driverId);
@@ -317,7 +319,7 @@ class LocationServiceTest {
     @Test
     void getDriverLocation_whenNothingStored_returnsEmpty() {
         UUID driverId = UUID.randomUUID();
-        when(valueOps.get(META_PREFIX + driverId)).thenReturn(null);
+        when(hashOps.get(META_KEY, driverId.toString())).thenReturn(null);
         when(geoOps.position(GEO_KEY, driverId.toString())).thenReturn(null);
 
         assertTrue(service.getDriverLocation(driverId).isEmpty());
@@ -326,7 +328,7 @@ class LocationServiceTest {
     @Test
     void getDriverLocation_whenPositionListEmpty_returnsEmpty() {
         UUID driverId = UUID.randomUUID();
-        when(valueOps.get(META_PREFIX + driverId)).thenReturn(null);
+        when(hashOps.get(META_KEY, driverId.toString())).thenReturn(null);
         when(geoOps.position(GEO_KEY, driverId.toString())).thenReturn(List.of());
 
         assertTrue(service.getDriverLocation(driverId).isEmpty());
@@ -335,7 +337,7 @@ class LocationServiceTest {
     @Test
     void getDriverLocation_whenPositionIsNullEntry_returnsEmpty() {
         UUID driverId = UUID.randomUUID();
-        when(valueOps.get(META_PREFIX + driverId)).thenReturn(null);
+        when(hashOps.get(META_KEY, driverId.toString())).thenReturn(null);
         when(geoOps.position(GEO_KEY, driverId.toString())).thenReturn(java.util.Collections.singletonList(null));
 
         assertTrue(service.getDriverLocation(driverId).isEmpty());
@@ -350,7 +352,7 @@ class LocationServiceTest {
         service.setDriverOffline(driverId);
 
         verify(zSetOps).remove(GEO_KEY, driverId.toString());
-        verify(redisTemplate).delete(META_PREFIX + driverId);
+        verify(hashOps).delete(META_KEY, driverId.toString());
     }
 
     @Test
@@ -358,11 +360,11 @@ class LocationServiceTest {
         UUID driverId = UUID.randomUUID();
         DriverStatusEvent event = new DriverStatusEvent(UUID.randomUUID(), driverId,
                 UUID.randomUUID(), DriverStatus.ON_TRIP);
-        when(valueOps.get(META_PREFIX + driverId)).thenReturn(null);
+        when(hashOps.get(META_KEY, driverId.toString())).thenReturn(null);
 
         assertDoesNotThrow(() -> service.setDriverActiveTrip(event));
 
-        verify(valueOps, never()).set(eq(META_PREFIX + driverId), any());
+        verify(hashOps, never()).put(eq(META_KEY), eq(driverId.toString()), any());
     }
 
     @Test
@@ -372,12 +374,13 @@ class LocationServiceTest {
         DriverLocationDetails existing = details(driverId, null);
         DriverStatusEvent event = new DriverStatusEvent(UUID.randomUUID(), driverId,
                 tripId, DriverStatus.ON_TRIP);
-        when(valueOps.get(META_PREFIX + driverId)).thenReturn(existing);
+        when(hashOps.get(META_KEY, driverId.toString())).thenReturn(existing);
 
         service.setDriverActiveTrip(event);
 
         ArgumentCaptor<Object> updatedCaptor = ArgumentCaptor.forClass(Object.class);
-        verify(valueOps).set(eq(META_PREFIX + driverId), updatedCaptor.capture());
+        verify(hashOps).put(eq(META_KEY), eq(driverId.toString()), updatedCaptor.capture());
+        verify(hashOps).expire(eq(META_KEY), eq(Duration.ofSeconds(TIMEOUT_SECONDS)), eq(List.of(driverId.toString())));
         DriverLocationDetails updated = (DriverLocationDetails) updatedCaptor.getValue();
         assertEquals(tripId, updated.activeTripId());
         assertEquals(existing.latitude(), updated.latitude());
