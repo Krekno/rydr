@@ -40,9 +40,9 @@ public class Payment {
     @Column(nullable = false)
     private String status;
 
-    private String ErrorCode;
+    private String errorCode;
 
-    private String ErrorMessage;
+    private String errorMessage;
 
     @CreationTimestamp
     private Instant createdAt;
