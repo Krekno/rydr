@@ -11,4 +11,6 @@ public interface CardRepository extends JpaRepository<Card, UUID> {
     Optional<Card> findByUserIdAndIsDefaultTrue(UUID userId);
 
     List<Card> findAllByUserId(UUID userId);
+
+    void deleteAllByUserId(UUID userId);
 }
