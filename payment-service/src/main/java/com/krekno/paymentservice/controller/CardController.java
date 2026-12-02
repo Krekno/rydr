@@ -43,7 +43,7 @@ public class CardController {
 
     @DeleteMapping("/{cardId}")
     public ResponseEntity<Void> deleteCard(
-            @PathVariable @RequestParam UUID cardId,
+            @PathVariable UUID cardId,
             @AuthenticationPrincipal Jwt jwt
             ) {
         cardService.deleteCard(cardId, jwt);
