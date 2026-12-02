@@ -21,7 +21,7 @@ public class BuyerController {
             @AuthenticationPrincipal Jwt jwt,
             @RequestBody @Valid BuyerRequest request
             ) {
-        return ResponseEntity.ok(BuyerResponse.from(buyerService.getBuyer(jwt)));
+        return ResponseEntity.ok(BuyerResponse.from(buyerService.saveBuyer(request, jwt)));
     }
 
     @GetMapping
