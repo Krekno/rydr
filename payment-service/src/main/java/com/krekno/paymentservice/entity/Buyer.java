@@ -34,7 +34,7 @@ public class Buyer {
     private String surname;
 
     @NotBlank
-    @Column(name = "identity_number", nullable = false, length = 32)
+    @Column(name = "identity_number", nullable = false, length = 255)
     private String identityNumber;
 
     @Email
