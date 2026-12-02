@@ -1,9 +1,11 @@
 package com.krekno.paymentservice.entity.dto;
 
+import jakarta.validation.constraints.NotBlank;
+
 public record CreateCardRequest(
-        String cardAlias,
-        String expireYear,
-        String expireMonth,
-        String cardNumber,
-        String cardHolderName
+        @NotBlank String cardAlias,
+        @NotBlank String expireYear,
+        @NotBlank String expireMonth,
+        @NotBlank String cardNumber,
+        @NotBlank String cardHolderName
 ) { }
