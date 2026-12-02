@@ -30,6 +30,10 @@ public class MatchingService {
 
     @KafkaListener(topics = "trip-created", groupId = "driver-matching")
     public void matchDriver(TripCreatedEvent event) {
+        if (event == null || event.tripId() == null || event.lat() == null || event.lon() == null) {
+            log.warn("Ignoring invalid trip-created event: {}", event);
+            return;
+        }
 
         List<NearbyDriverResponse> nearbyDrivers =
                 locationClient.getNearbyDrivers(
@@ -50,7 +54,7 @@ public class MatchingService {
                 OsrmResponse.Route route
         ) {}
 
-        List<Candidate> candidates = nearbyDrivers.stream()
+        List<Candidate> candidates = nearbyDrivers.parallelStream()
                 .map(driver -> {
                     try {
                         OsrmResponse.Route route = osrmService.calculateRoute(
@@ -97,9 +101,13 @@ public class MatchingService {
 
             kafkaTemplate.send(
                     "driver-match",
-                    event.eventId().toString(),
+                    event.eventId() != null ? event.eventId().toString() : event.tripId().toString(),
                     payload
-            );
+            ).whenComplete((res, ex) -> {
+                if (ex != null) {
+                    log.error("Failed to publish driver assignment for trip {}", event.tripId(), ex);
+                }
+            });
 
             log.info(
                     "Driver {} selected for trip {} with ETA {} seconds",
