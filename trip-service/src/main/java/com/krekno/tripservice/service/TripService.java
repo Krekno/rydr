@@ -138,20 +138,12 @@ public class TripService {
             }
     )
     @Transactional
-    public void markTripUnmatched(String rawTripId) {
-        if (rawTripId == null || rawTripId.isBlank()) {
+    public void markTripUnmatched(TripCreatedEvent event) {
+        if (event.tripId() == null) {
             log.warn("Ignoring empty trip-unmatched event");
             return;
         }
-        String normalized = rawTripId.trim().replace("\"", "");
-        UUID tripId;
-        try {
-            tripId = UUID.fromString(normalized);
-        } catch (IllegalArgumentException e) {
-            log.warn("Ignoring invalid tripId in trip-unmatched event: {}", rawTripId);
-            return;
-        }
-        tripRepository.findById(tripId).ifPresent(trip -> {
+        tripRepository.findById(event.tripId()).ifPresent(trip -> {
             if (trip.getStatus() == TripStatus.REQUESTED) {
                 trip.setStatus(TripStatus.NO_DRIVER_AVAILABLE);
             }

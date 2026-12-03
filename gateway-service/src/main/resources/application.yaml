@@ -51,7 +51,7 @@ spring:
             - id: payment-service
               uri: lb://payment-service
               predicates:
-                - Path=/api/payments/**
+                - Path=/api/payments/**, /api/buyer/**, /api/card/**
             - id: location-websocket
               uri: lb:ws://location-service
               predicates:
