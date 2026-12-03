@@ -56,7 +56,7 @@ The `osrm-prepare` container in [`compose.yaml`](./compose.yaml) expects `turkey
 docker compose up --build
 ```
 
-> **Note:** `compose.yaml` currently builds and starts `discovery`, `gateway`, `user-service`, `location-service`, `trip-service`, and `matching-service` alongside the infrastructure containers. `rating-service` and `payment-service` are not yet included in `compose.yaml` and can be run individually with Gradle.
+The Compose stack builds and starts all backend services alongside the infrastructure containers. `payment-service` reads `IYZICO_API_KEY`, `IYZICO_SECRET_KEY`, and `AES_ENCRYPTION_KEY` from `.env`.
 
 Once running, key endpoints are available at:
 
