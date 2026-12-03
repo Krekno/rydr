@@ -5,9 +5,11 @@ import com.krekno.locationservice.dto.DriverLocationDetails;
 import com.krekno.locationservice.dto.DriverLocationEvent;
 import com.krekno.locationservice.dto.DriverLocationPingRequest;
 import com.krekno.locationservice.dto.NearbyDriverResponse;
+import com.krekno.locationservice.dto.enums.DriverStatus;
 import com.krekno.locationservice.dto.event.DriverStatusEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.geo.*;
 import org.springframework.data.redis.connection.RedisGeoCommands;
@@ -99,20 +101,28 @@ public class LocationService {
             String driverIdStr = result.getContent().getName().toString();
 
             Object metadata = redisTemplate.opsForHash().get(metaKey, driverIdStr);
-            if (!(metadata instanceof DriverLocationDetails details)) {
+            if (!(metadata instanceof DriverLocationDetails(
+                    UUID driverId,
+                    Double latitude1,
+                    Double longitude1,
+                    Float bearing,
+                    Double speed,
+                    UUID activeTripId,
+                    Instant lastSeen
+            ))) {
                 redisTemplate.opsForZSet().remove(geoKey, driverIdStr);
                 continue;
             }
 
-            if (details.activeTripId() == null) {
+            if (activeTripId == null) {
                 NearbyDriverResponse nearbyDriverResponse = new NearbyDriverResponse(
-                        details.driverId(),
-                        details.latitude(),
-                        details.longitude(),
+                        driverId,
+                        latitude1,
+                        longitude1,
                         result.getDistance().getValue(),
-                        details.bearing(),
-                        details.speed(),
-                        details.lastSeen());
+                        bearing,
+                        speed,
+                        lastSeen);
 
                 nearbyDrivers.add(nearbyDriverResponse);
             }
@@ -159,18 +169,37 @@ public class LocationService {
             return;
         }
 
-        DriverLocationDetails updated = new DriverLocationDetails(
-                details.driverId(),
-                details.latitude(),
-                details.longitude(),
-                details.bearing(),
-                details.speed(),
-                event.tripId(),
-                details.lastSeen()
-        );
-
+        DriverLocationDetails updated = getUpdated(event, details);
         redisTemplate.opsForHash().put(metaKey, driverIdStr, updated);
         redisTemplate.opsForHash().expire(metaKey, Duration.ofSeconds(heartbeatTimeoutSeconds), List.of(driverIdStr));
+    }
+
+    private static @NonNull DriverLocationDetails getUpdated(DriverStatusEvent event, DriverLocationDetails details) {
+        DriverLocationDetails updated;
+        if (event.status().equals(DriverStatus.AVAILABLE)) {
+            updated = new DriverLocationDetails(
+                    details.driverId(),
+                    details.latitude(),
+                    details.longitude(),
+                    details.bearing(),
+                    details.speed(),
+                    null,
+                    details.lastSeen()
+            );
+
+        } else {
+            updated = new DriverLocationDetails(
+                    details.driverId(),
+                    details.latitude(),
+                    details.longitude(),
+                    details.bearing(),
+                    details.speed(),
+                    event.tripId(),
+                    details.lastSeen()
+            );
+
+        }
+        return updated;
     }
 }
 
