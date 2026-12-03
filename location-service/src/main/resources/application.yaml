@@ -18,6 +18,15 @@ spring:
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
       properties:
         spring.json.add.type.headers: false
+    consumer:
+      group-id: location-service-driver-status-updater
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "com.krekno.locationservice.dto.event"
+        spring.json.value.default.type: com.krekno.locationservice.dto.event.DriverStatusEvent
+        spring.json.use.type.headers: false
 
 eureka:
   client:
