@@ -2,6 +2,7 @@ services:
   postgres:
     image: postgis/postgis:16-3.4
     container_name: rydr-postgres
+    profiles: ["infra"]
     environment:
       POSTGRES_DB: users
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -23,6 +24,7 @@ services:
   redis:
     image: redis:8.2-alpine
     container_name: rydr-redis
+    profiles: ["infra"]
     ports:
       - "6379:6379"
     command: redis-server --appendonly yes
@@ -40,6 +42,7 @@ services:
   kafka:
     image: apache/kafka:3.8.0
     container_name: rydr-kafka
+    profiles: ["infra"]
     ports:
       - "9092:9092"
       - "29092:29092"
@@ -68,6 +71,7 @@ services:
   kafka-ui:
     image: provectuslabs/kafka-ui:latest
     container_name: rydr-kafka-ui
+    profiles: ["infra"]
     ports:
       - "8085:8080"
     environment:
@@ -83,6 +87,7 @@ services:
   osrm-prepare:
     image: osrm/osrm-backend
     container_name: osrm-prepare
+    profiles: ["infra"]
     restart: "no"
     volumes:
       - ./docker/osrm/data:/data
@@ -101,6 +106,7 @@ services:
   osrm:
     image: osrm/osrm-backend
     container_name: osrm
+    profiles: ["infra"]
     restart: unless-stopped
     depends_on:
       osrm-prepare:
@@ -114,6 +120,7 @@ services:
   discovery:
     build: ./discovery-service
     container_name: rydr-discovery-service
+    profiles: ["backend"]
     ports:
       - "8761:8761"
     restart: unless-stopped
@@ -123,6 +130,7 @@ services:
   gateway:
     build: ./gateway-service
     container_name: rydr-gatewayservice-service
+    profiles: ["backend"]
     ports:
       - "8080:8080"
     environment:
@@ -136,6 +144,7 @@ services:
   user-service:
     build: ./user-service
     container_name: rydr-user-service
+    profiles: ["backend"]
     ports:
       - "8000:8000"
     env_file:
@@ -157,6 +166,7 @@ services:
   location-service:
     build: ./location-service
     container_name: rydr-location-service
+    profiles: ["backend"]
     ports:
       - "8003:8003"
     environment:
@@ -180,12 +190,14 @@ services:
 
   trip-service:
     build: ./trip-service
+    container_name: rydr-trip-service
+    profiles: ["backend"]
     ports:
       - "8002:8002"
     environment:
-      DB_USER_URL: jdbc:postgresql://postgres:5432/trips
-      DB_USER_USERNAME: ${POSTGRES_USER:-postgres}
-      DB_USER_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      DB_TRIP_URL: jdbc:postgresql://postgres:5432/trips
+      DB_TRIP_USERNAME: ${POSTGRES_USER:-postgres}
+      DB_TRIP_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       EUREKA_SERVER_URL: http://discovery:8761/eureka/
       OSRM_URL: http://osrm:5000
@@ -206,6 +218,8 @@ services:
 
   matching-service:
     build: ./matching-service
+    container_name: rydr-matching-service
+    profiles: ["backend"]
     ports:
       - "8004:8004"
     environment:
@@ -221,6 +235,49 @@ services:
       location-service:
         condition: service_started
       osrm:
+        condition: service_started
+    restart: unless-stopped
+    networks: [rydr-network]
+
+  rating-service:
+    build: ./rating-service
+    container_name: rydr-rating-service
+    profiles: ["backend"]
+    ports:
+      - "8001:8001"
+    environment:
+      DB_RATING_URL: jdbc:postgresql://postgres:5432/ratings
+      DB_RATING_USERNAME: ${POSTGRES_USER:-postgres}
+      DB_RATING_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      EUREKA_SERVER_URL: http://discovery:8761/eureka/
+    depends_on:
+      postgres:
+        condition: service_healthy
+      discovery:
+        condition: service_started
+    restart: unless-stopped
+    networks: [rydr-network]
+
+  payment-service:
+    build: ./payment-service
+    container_name: rydr-payment-service
+    profiles: ["backend"]
+    ports:
+      - "8005:8005"
+    env_file:
+      - ./.env
+    environment:
+      DB_PAYMENT_URL: jdbc:postgresql://postgres:5432/payments
+      DB_PAYMENT_USERNAME: ${POSTGRES_USER:-postgres}
+      DB_PAYMENT_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      EUREKA_SERVER_URL: http://discovery:8761/eureka/
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      discovery:
         condition: service_started
     restart: unless-stopped
     networks: [rydr-network]
