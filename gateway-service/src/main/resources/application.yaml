@@ -31,7 +31,7 @@ spring:
             - id: user-service-auth
               uri: lb://user-service
               predicates:
-                - Path=/api/auth/**, /api/users/**, /api/drivers/**, /api/admin/**
+                - Path=/api/auth/**, /api/users/**, /api/drivers/**
             - id: location-service
               uri: lb://location-service
               predicates:
@@ -52,6 +52,18 @@ spring:
               uri: lb://payment-service
               predicates:
                 - Path=/api/payments/**, /api/buyer/**, /api/card/**
+            - id: admin-user-service
+              uri: lb://user-service
+              predicates:
+                - Path=/api/admin/users/**, /api/admin/drivers/**
+            - id: admin-trip-service
+              uri: lb://trip-service
+              predicates:
+                - Path=/api/admin/trips/**
+            - id: admin-payment-service
+              uri: lb://payment-service
+              predicates:
+                - Path=/api/admin/payments/**
             - id: location-websocket
               uri: lb:ws://location-service
               predicates:
