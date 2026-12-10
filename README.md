@@ -1,94 +1,206 @@
 # Rydr
 
-Rydr is a microservices-based ride-hailing platform built with **Java 21**, **Spring Boot**, **Spring Cloud**, and an **Expo / React Native** mobile client.
+Rydr is a location-based, real-time ride-hailing platform built with **Java 21**, **Spring Boot**, **Spring Cloud**, **Kafka**, and an **Expo / React Native** mobile app.
+
+## Current status
+
+Implemented and live-tested:
+
+- Authentication, refresh tokens, profiles, password changes
+- Driver onboarding, verification, vehicles, online/offline status
+- Rider and driver end-to-end flows with Istanbul and Edirne test data
+- Fare and route estimates through OSRM
+- Automatic driver matching with sequential offers and reservations
+- Rider and driver trip lifecycle
+- Rider STOMP notifications and driver offer push
+- Textual live tracking over STOMP
+- Trip history, active trip lookup, rider summary
+- Ratings with driver aggregate updates
+- Iyzico buyer, cards, default-card selection, automatic payment on completion
+- Admin APIs for users, drivers, trips, payments, and stats
+
+Still open:
+
+- MapLibre map and map-based live tracking
+- Background driver location
+- Push notifications when the app is closed
+- Next.js admin panel UI
+- Production hardening: Flyway, Testcontainers, RSA key rotation, JWT hardening
+- Payment refunds, 3DS, and PDF receipts
+
+The mobile app remains **Expo Go compatible** until the map phase. MapLibre and background location will require a development build.
 
 ## Architecture
 
-The backend is organized into independent Spring Boot services coordinated through **Netflix Eureka** service discovery, **Spring Cloud Gateway**, and **Apache Kafka** event streaming, backed by **PostgreSQL (PostGIS)**, **Redis**, and **OSRM** for routing.
+The backend is organized into independent Spring Boot services coordinated through **Netflix Eureka**, **Spring Cloud Gateway**, and **Apache Kafka**, backed by **PostgreSQL**, **Redis GEO**, and **OSRM**.
 
 ### Services
 
 | Service | Port | Responsibility | Data / Integrations |
 |---|---|---|---|
 | [`discovery-service`](./discovery-service) | `8761` | Eureka service registry | — |
-| [`gateway-service`](./gateway-service) | `8080` | API gateway, CORS, service-discovery routing, WebSocket proxy (`/ws/**`) | Eureka |
-| [`user-service`](./user-service) | `8000` | Authentication (RSA JWT + refresh tokens), users, driver onboarding, vehicles, admin verification | PostgreSQL (`users`), Kafka |
-| [`rating-service`](./rating-service) | `8001` | Trip and driver ratings | PostgreSQL (`ratings`) |
-| [`trip-service`](./trip-service) | `8002` | Trip lifecycle (`create`, `arrived`, `start`, `cancel`, `complete`), fare calculation, transactional outbox | PostgreSQL (`trips` + PostGIS), Kafka, OSRM |
-| [`location-service`](./location-service) | `8003` | Real-time driver location pings (REST & STOMP/SockJS `/ws`) and nearby driver search | Redis, Kafka |
-| [`matching-service`](./matching-service) | `8004` | Event-driven driver matching for created trips using nearby driver lookup and OSRM ETA/routing | Kafka, OSRM, Location Service |
-| [`payment-service`](./payment-service) | `8005` | Payment processing integration (in progress) | PostgreSQL (`payments`), Kafka, Iyzico |
-| [`mobile`](./mobile) | — | Cross-platform mobile app (Expo Router, React Native, TypeScript) | Gateway API |
+| [`gateway-service`](./gateway-service) | `8080` | API gateway, CORS, discovery routing, WebSocket proxy | Eureka |
+| [`user-service`](./user-service) | `8000` | Auth, RSA JWT + refresh tokens, users, drivers, vehicles, internal endpoints | PostgreSQL, Kafka |
+| [`rating-service`](./rating-service) | `8001` | Trip ratings, driver rating aggregates | PostgreSQL, Kafka |
+| [`trip-service`](./trip-service) | `8002` | Trip lifecycle, offers/reservations, estimates, route geometry, active trip, history, outbox | PostgreSQL, Kafka, OSRM |
+| [`location-service`](./location-service) | `8003` | Driver pings, nearby search, STOMP `/ws`, trip-topic ownership checks | Redis, Kafka |
+| [`matching-service`](./matching-service) | `8004` | Candidate lookup and ranking for new trips | Kafka, OSRM, location-service |
+| [`payment-service`](./payment-service) | `8005` | Buyer profiles, cards, default card, automatic Iyzico charging, payment reads | PostgreSQL, Kafka, Iyzico |
+| [`mobile`](./mobile) | — | Rider + driver Expo app | Gateway API, STOMP |
 
 ### Infrastructure
 
 Defined in [`compose.yaml`](./compose.yaml):
 
-- **PostgreSQL + PostGIS** (`postgis/postgis:16-3.4`, port `5432`) — initializes `users`, `trips`, `ratings`, and `payments` databases via [`docker/postgres/init-databases.sql`](./docker/postgres/init-databases.sql)
-- **Redis** (`redis:7-alpine`, port `6379`) — geospatial storage for live driver locations
-- **Apache Kafka** (`apache/kafka:3.8.0` in KRaft mode, ports `9092` internal / `29092` external) — asynchronous domain events
-- **Kafka UI** (`provectuslabs/kafka-ui`, port `8085`) — web UI for inspecting topics and messages
-- **OSRM** (`osrm/osrm-backend`, port `5000`) — road network routing and distance/duration estimation
+- **PostgreSQL + PostGIS** image (`postgis/postgis:16-3.4`, port `5432`). The current implementation uses relational columns plus **Redis GEO** for proximity; PostGIS is available but not used by the application yet.
+- **Redis** (`redis:7-alpine`, port `6379`) for live driver locations and availability status.
+- **Apache Kafka** in KRaft mode (`9092` internal, `29092` host) for trip, matching, driver-status, rating, and payment events.
+- **Kafka UI** (`8085`) for topic inspection.
+- **OSRM** (`5000`) for road routing, distance, duration, and route geometry.
 
-## Getting Started
+## Getting started
 
 ### Prerequisites
 
-- **Docker** and **Docker Compose**
-- **Java 21** (for running or testing backend services locally via Gradle)
-- **Node.js & npm** (for running the Expo mobile app)
+- Docker + Docker Compose
+- Java 21
+- Node.js 20+ and npm
+- Expo Go on a phone (for the current non-map app)
 
-### 1. Environment Configuration
-
-Copy the sample environment file and adjust values as needed (such as `IYZICO_API_KEY` and `IYZICO_SECRET_KEY` if running `payment-service`):
+### 1. Environment
 
 ```bash
 cp .env.example .env
 ```
 
-### 2. OSRM Map Data
+Set at minimum:
 
-The `osrm-prepare` container in [`compose.yaml`](./compose.yaml) expects `turkey-latest.osm.pbf` inside `./docker/osrm/data/` on first run to build the `.osrm` routing graph. Place the `.osm.pbf` file there before starting the stack if it is not already prepared.
+- `INTERNAL_API_KEY` — shared by matching, location, trip, and user internal calls
+- `IYZICO_API_KEY`, `IYZICO_SECRET_KEY`, `AES_ENCRYPTION_KEY` — for payment-service
+- `POSTGRES_*` — database credentials
 
-### 3. Start the Backend with Docker Compose
+### 2. RSA keys
+
+The JWT private key is intentionally not committed.
+
+- Place `private-key.pem` in `user-service/src/main/resources/certs/`, or set `RSA_PRIVATE_KEY`.
+- Ensure every service has the matching `public-key.pem` in `src/main/resources/certs/`.
+
+### 3. OSRM data
+
+The `osrm-prepare` container expects `turkey-latest.osm.pbf` in `docker/osrm/data/` on first run to build the routing graph.
+
+### 4. Start the backend
 
 ```bash
-docker compose up --build
+docker compose --profile infra --profile backend up --build
 ```
 
-The Compose stack builds and starts all backend services alongside the infrastructure containers. `payment-service` reads `IYZICO_API_KEY`, `IYZICO_SECRET_KEY`, and `AES_ENCRYPTION_KEY` from `.env`.
-
-Once running, key endpoints are available at:
-
-- **API Gateway:** `http://localhost:8080`
-- **Eureka Dashboard:** `http://localhost:8761`
-- **Kafka UI:** `http://localhost:8085`
-- **OSRM:** `http://localhost:5000`
-
-### 4. Run a Service Locally (Optional)
-
-Each backend module includes a Gradle wrapper. From any service directory (e.g. `user-service`):
+Or use the root Gradle helper tasks. The repository includes its own wrapper:
 
 ```bash
+# macOS/Linux first time only
+chmod +x gradlew
+
+# Start PostgreSQL, Redis, Kafka, Kafka UI, and OSRM
+./gradlew infraUp
+
+# Start every backend service; press Ctrl+C to stop
+./gradlew runAll
+
+# Or start infrastructure and all services in one task
+./gradlew dev
+```
+
+On Windows PowerShell:
+
+```powershell
+.\gradlew.bat infraUp
+.\gradlew.bat runAll
+# or
+.\gradlew.bat dev
+```
+
+Other root tasks:
+
+```bash
+./gradlew runService -Pservice=user-service   # one service
+./gradlew testAll                             # tests for all services
+./gradlew buildAll                            # build all services
+./gradlew infraDown                           # stop infrastructure
+```
+
+`runAll`, `runService`, `testAll`, and `buildAll` load `.env` from the repository root into each child process. Individual services still have their own Gradle wrappers and can be run from their directories:
+
+```bash
+cd user-service
 ./gradlew bootRun
 ```
 
-To run tests for a service:
+Key URLs:
+
+- Gateway: `http://localhost:8080`
+- Eureka: `http://localhost:8761`
+- Kafka UI: `http://localhost:8085`
+- OSRM: `http://localhost:5000`
+
+### 5. Admin bootstrap
+
+`user-service` includes an `AdminInitializer`. Set:
+
+```text
+app.admin.password=<a strong password>
+```
+
+and restart user-service to create or update the bootstrap admin. Do not promote admins with SQL.
+
+### 6. Run the mobile app
+
+```bash
+cd mobile
+npm install
+npx expo start --go
+```
+
+Use `--go` while the app has no MapLibre dependency; plain `npx expo start` may prefer a development build because `expo-dev-client` is installed.
+
+For a physical phone:
+
+- Keep the phone and PC on the same Wi-Fi.
+- Scan the Expo QR code, or open `exp://<PC-LAN-IP>:8081`.
+- Allow ports `8080` (gateway) and the Metro port through Windows Firewall.
+- Use different accounts for rider and driver; the backend keeps one refresh token per user.
+
+See [`mobile/README.md`](./mobile/README.md) for mobile architecture and testing details.
+
+## Testing
+
+Backend, from a service directory:
 
 ```bash
 ./gradlew test
 ```
 
-### 5. Run the Mobile App
+Mobile:
 
 ```bash
 cd mobile
-npm install
-npx expo start
+npm run typecheck
+npm run lint
+npm test
+npx expo-doctor
 ```
 
-See [`mobile/README.md`](./mobile/README.md) for Expo-specific commands (Android, iOS, Web).
+## API documentation
 
-## API Reference
+HTTP endpoints, payloads, STOMP destinations, and service-to-service routes are documented in [`API.md`](./API.md). An OpenAPI document is available at [`openapi.yaml`](./openapi.yaml).
 
-HTTP endpoints, request/response payloads, and STOMP/WebSocket destinations are documented in [`API.md`](./API.md).
+## Known limitations
+
+- No map yet; live tracking is textual.
+- No background location or push notifications.
+- Payment status is checked with an explicit refresh; there is no polling.
+- No refunds, 3DS, or PDF receipts.
+- One refresh token per user; a second login invalidates the first device after its access token expires.
+- Nominatim is rate-limited to 1 request/second and requires attribution.
+- One location-service replica is assumed until a STOMP relay is added.

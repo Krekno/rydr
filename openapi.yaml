@@ -1,0 +1,1013 @@
+openapi: 3.0.3
+info:
+  title: Rydr API
+  version: 1.0.0
+  description: |
+    OpenAPI description of the HTTP API documented in API.md. Import this file into Postman and choose **Postman Collection**.
+
+    The STOMP WebSocket is separate from OpenAPI HTTP operations. Connect to `ws://localhost:8080/ws`, send a STOMP CONNECT frame with `Authorization:Bearer <accessToken>`, then subscribe to `/user/queue/offers`. Location pings use `/app/location.ping`. Postman can open a WebSocket request, but the STOMP frames must be sent manually.
+servers:
+  - url: http://localhost:8080
+    description: Local gateway
+tags:
+  - name: Authentication
+  - name: Users
+  - name: Drivers
+  - name: Admin
+  - name: Trips
+  - name: Locations
+  - name: Ratings
+  - name: Payments
+  - name: Internal
+paths:
+  /api/auth/register:
+    post:
+      tags: [Authentication]
+      operationId: register
+      summary: Register a customer account
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '200':
+          description: Account created and tokens issued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /api/auth/login:
+    post:
+      tags: [Authentication]
+      operationId: login
+      summary: Log in
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Tokens issued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /api/auth/refresh:
+    post:
+      tags: [Authentication]
+      operationId: refreshTokens
+      summary: Refresh access and refresh tokens
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshTokenRequest' }
+      responses:
+        '200':
+          description: New tokens issued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /api/auth/logout:
+    post:
+      tags: [Authentication]
+      operationId: logout
+      summary: Log out
+      responses:
+        '204': { description: Logged out }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/auth/update:
+    put:
+      tags: [Authentication]
+      operationId: updateAccount
+      summary: Update profile fields (legacy alias for PUT /api/users/me)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateUserRequest' }
+      responses:
+        '200':
+          description: Updated profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /api/users/me:
+    get:
+      tags: [Users]
+      operationId: getMyProfile
+      summary: Get the current user profile
+      responses:
+        '200':
+          description: Current profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [Users]
+      operationId: updateMyProfile
+      summary: Update the current user profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateUserRequest' }
+      responses:
+        '200':
+          description: Updated profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /api/users/me/password:
+    patch:
+      tags: [Users]
+      operationId: changeMyPassword
+      summary: Change the current user's password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangePasswordRequest' }
+      responses:
+        '204': { description: Password changed }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /api/drivers/apply:
+    post:
+      tags: [Drivers]
+      operationId: applyAsDriver
+      summary: Apply to become a driver
+      responses:
+        '201':
+          description: Driver profile created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Driver' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/drivers/me:
+    get:
+      tags: [Drivers]
+      operationId: getMyDriverProfile
+      summary: Get the current driver's profile
+      responses:
+        '200':
+          description: Driver profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Driver' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/drivers/me/status:
+    patch:
+      tags: [Drivers]
+      operationId: updateMyDriverStatus
+      summary: Set driver availability
+      description: Status changes are propagated to location-service for nearby-driver filtering.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateDriverStatusRequest' }
+      responses:
+        '200':
+          description: Updated driver profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Driver' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/drivers/{id}:
+    get:
+      tags: [Drivers]
+      operationId: getDriver
+      summary: Get a driver by ID
+      parameters:
+        - $ref: '#/components/parameters/UuidId'
+      responses:
+        '200':
+          description: Driver profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Driver' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/drivers/me/vehicles:
+    post:
+      tags: [Drivers]
+      operationId: addMyVehicle
+      summary: Add a vehicle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateVehicleRequest' }
+      responses:
+        '201':
+          description: Vehicle created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Vehicle' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+    get:
+      tags: [Drivers]
+      operationId: listMyVehicles
+      summary: List the current driver's vehicles
+      responses:
+        '200':
+          description: Driver vehicles
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Vehicle' }
+  /api/drivers/me/vehicles/{vehicleId}:
+    delete:
+      tags: [Drivers]
+      operationId: deleteMyVehicle
+      summary: Delete one of the current driver's vehicles
+      parameters:
+        - name: vehicleId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Vehicle deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/admin/drivers:
+    get:
+      tags: [Admin]
+      operationId: listDrivers
+      summary: List drivers
+      parameters:
+        - name: verified
+          in: query
+          required: false
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: Drivers
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Driver' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/admin/drivers/{id}/verify:
+    patch:
+      tags: [Admin]
+      operationId: verifyDriver
+      summary: Update driver verification
+      parameters:
+        - $ref: '#/components/parameters/UuidId'
+        - name: verified
+          in: query
+          required: false
+          description: Defaults to true.
+          schema: { type: boolean, default: true }
+      responses:
+        '200':
+          description: Updated driver
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Driver' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/trip:
+    post:
+      tags: [Trips]
+      operationId: createTrip
+      summary: Request a trip
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateTripRequest' }
+      responses:
+        '200':
+          description: Trip requested
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Trip' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/trip/offers/current:
+    get:
+      tags: [Trips]
+      operationId: getCurrentDriverOffer
+      summary: Get the current driver's pending offer
+      responses:
+        '200':
+          description: Pending offer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DriverOffer' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/trip/offers/{offerId}/accept:
+    post:
+      tags: [Trips]
+      operationId: acceptDriverOffer
+      summary: Accept a driver offer
+      parameters:
+        - name: offerId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Trip assigned to the driver
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Trip' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/trip/offers/{offerId}/reject:
+    post:
+      tags: [Trips]
+      operationId: rejectDriverOffer
+      summary: Reject a driver offer
+      parameters:
+        - name: offerId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Offer rejected; matching advances to another candidate }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/trip/{id}:
+    get:
+      tags: [Trips]
+      operationId: getTrip
+      summary: Get a trip visible to the current user
+      parameters:
+        - $ref: '#/components/parameters/UuidId'
+      responses:
+        '200':
+          description: Trip
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Trip' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/trip/arrived/{id}:
+    post:
+      tags: [Trips]
+      operationId: markDriverArrived
+      summary: Mark driver arrival at pickup
+      parameters:
+        - $ref: '#/components/parameters/UuidId'
+      responses:
+        '200': { $ref: '#/components/responses/TripResponse' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/trip/start/{id}:
+    post:
+      tags: [Trips]
+      operationId: startTrip
+      summary: Start a trip
+      parameters:
+        - $ref: '#/components/parameters/UuidId'
+      responses:
+        '200': { $ref: '#/components/responses/TripResponse' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/trip/cancel/{id}:
+    post:
+      tags: [Trips]
+      operationId: cancelTrip
+      summary: Cancel a trip
+      parameters:
+        - $ref: '#/components/parameters/UuidId'
+      responses:
+        '200': { $ref: '#/components/responses/TripResponse' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/trip/complete/{id}:
+    post:
+      tags: [Trips]
+      operationId: completeTrip
+      summary: Complete a trip
+      parameters:
+        - $ref: '#/components/parameters/UuidId'
+      responses:
+        '200': { $ref: '#/components/responses/TripResponse' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/locations/drivers/ping:
+    post:
+      tags: [Locations]
+      operationId: pingDriverLocation
+      summary: Update the caller's driver location
+      description: The body driverId must equal the JWT subject.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DriverLocationPing' }
+      responses:
+        '204': { description: Location updated }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /api/locations/drivers/nearby:
+    get:
+      tags: [Locations]
+      operationId: findNearbyDrivers
+      summary: Find nearby available drivers
+      security: []
+      parameters:
+        - name: lat
+          in: query
+          required: true
+          schema: { type: number, format: double, minimum: -90, maximum: 90 }
+        - name: lon
+          in: query
+          required: true
+          schema: { type: number, format: double, minimum: -180, maximum: 180 }
+        - name: radiusKm
+          in: query
+          required: false
+          schema: { type: number, format: double, default: 5.0 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, default: 10 }
+      responses:
+        '200':
+          description: Nearby drivers with a recent heartbeat and AVAILABLE status
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/NearbyDriver' }
+  /api/locations/drivers/{driverId}:
+    get:
+      tags: [Locations]
+      operationId: getDriverLocation
+      summary: Get a driver's latest location
+      security: []
+      parameters:
+        - name: driverId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Driver location
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DriverLocation' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Locations]
+      operationId: removeDriverLocation
+      summary: Remove a driver from the location index
+      security: []
+      parameters:
+        - name: driverId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Driver removed from location index }
+  /api/ratings:
+    post:
+      tags: [Ratings]
+      operationId: createRating
+      summary: Rate a completed trip
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateRatingRequest' }
+      responses:
+        '201':
+          description: Rating created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Rating' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+    put:
+      tags: [Ratings]
+      operationId: updateRating
+      summary: Update a rating
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateRatingRequest' }
+      responses:
+        '200':
+          description: Updated rating
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Rating' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /api/ratings/customer:
+    get:
+      tags: [Ratings]
+      operationId: listMyRatings
+      summary: List ratings created by the current customer
+      responses:
+        '200':
+          description: Customer ratings
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Rating' }
+  /api/ratings/driver/{driverId}:
+    get:
+      tags: [Ratings]
+      operationId: listDriverRatings
+      summary: List ratings for a driver
+      parameters:
+        - name: driverId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Driver ratings
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Rating' }
+  /api/ratings/driver/{driverId}/average:
+    get:
+      tags: [Ratings]
+      operationId: getDriverRatingAverage
+      summary: Get a driver's average rating
+      parameters:
+        - name: driverId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Average score
+          content:
+            application/json:
+              schema: { type: number, format: double }
+  /api/ratings/{id}:
+    get:
+      tags: [Ratings]
+      operationId: getRating
+      summary: Get a rating by ID
+      parameters:
+        - $ref: '#/components/parameters/UuidId'
+      responses:
+        '200':
+          description: Rating
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Rating' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Ratings]
+      operationId: deleteRating
+      summary: Delete an authorized rating
+      parameters:
+        - $ref: '#/components/parameters/UuidId'
+      responses:
+        '204': { description: Rating deleted }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/buyer:
+    post:
+      tags: [Payments]
+      operationId: saveBuyer
+      summary: Save payment buyer details
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BuyerRequest' }
+      responses:
+        '200':
+          description: Buyer profile saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Buyer' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+    get:
+      tags: [Payments]
+      operationId: getBuyer
+      summary: Get payment buyer details
+      responses:
+        '200':
+          description: Buyer profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Buyer' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Payments]
+      operationId: deleteBuyer
+      summary: Delete payment buyer details
+      responses:
+        '204': { description: Buyer profile deleted }
+  /api/card:
+    post:
+      tags: [Payments]
+      operationId: addCard
+      summary: Add a payment card
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCardRequest' }
+      responses:
+        '200':
+          description: Card added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Card' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+    get:
+      tags: [Payments]
+      operationId: listCards
+      summary: List payment cards
+      responses:
+        '200':
+          description: Cards
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Card' }
+  /api/card/{cardId}:
+    delete:
+      tags: [Payments]
+      operationId: deleteCard
+      summary: Delete a payment card
+      parameters:
+        - name: cardId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Card deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/card/{cardId}/default:
+    patch:
+      tags: [Payments]
+      operationId: setDefaultCard
+      summary: Choose the default payment card
+      parameters:
+        - name: cardId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Card marked as default
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Card' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/internal/users/{id}:
+    get:
+      tags: [Internal]
+      servers:
+        - url: http://localhost:8000
+          description: Direct user-service address; internal routes aren't routed by the gateway
+      operationId: getInternalUser
+      summary: Get a user for service-to-service use
+      parameters:
+        - $ref: '#/components/parameters/UuidId'
+      responses:
+        '200':
+          description: User
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/internal/drivers/{id}:
+    get:
+      tags: [Internal]
+      servers:
+        - url: http://localhost:8000
+          description: Direct user-service address; internal routes aren't routed by the gateway
+      operationId: getInternalDriver
+      summary: Get a driver for service-to-service use
+      parameters:
+        - $ref: '#/components/parameters/UuidId'
+      responses:
+        '200':
+          description: Driver
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Driver' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/internal/drivers/{id}/status:
+    patch:
+      tags: [Internal]
+      servers:
+        - url: http://localhost:8000
+          description: Direct user-service address; internal routes aren't routed by the gateway
+      operationId: updateInternalDriverStatus
+      summary: Update a driver's status internally
+      parameters:
+        - $ref: '#/components/parameters/UuidId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateDriverStatusRequest' }
+      responses:
+        '200':
+          description: Updated driver
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Driver' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/internal/drivers/{id}/ratings:
+    post:
+      tags: [Internal]
+      servers:
+        - url: http://localhost:8000
+          description: Direct user-service address; internal routes aren't routed by the gateway
+      operationId: updateInternalDriverRating
+      summary: Add a driver rating internally
+      parameters:
+        - $ref: '#/components/parameters/UuidId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DriverRatingRequest' }
+      responses:
+        '200':
+          description: Updated driver
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Driver' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    UuidId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    BadRequest:
+      description: Invalid request or validation error
+    Unauthorized:
+      description: Missing or invalid access token
+    Forbidden:
+      description: Caller lacks permission
+    NotFound:
+      description: Resource not found
+    Conflict:
+      description: Resource state conflict
+    TripResponse:
+      description: Updated trip
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Trip' }
+  schemas:
+    RegisterRequest:
+      type: object
+      required: [firstName, lastName, email, password, phoneNumber]
+      properties:
+        firstName: { type: string }
+        lastName: { type: string }
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8, maxLength: 72 }
+        phoneNumber: { type: string }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string }
+        password: { type: string, minLength: 8, maxLength: 72 }
+    RefreshTokenRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string }
+    AuthResponse:
+      type: object
+      properties:
+        refreshToken: { type: string }
+        accessToken: { type: string }
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid, nullable: true }
+        firstName: { type: string }
+        lastName: { type: string }
+        email: { type: string, format: email }
+        phoneNumber: { type: string }
+        role: { type: string }
+    UpdateUserRequest:
+      type: object
+      required: [firstName, lastName, phoneNumber]
+      properties:
+        firstName: { type: string }
+        lastName: { type: string }
+        phoneNumber: { type: string }
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string }
+        newPassword: { type: string, minLength: 8, maxLength: 72 }
+    DriverStatus:
+      type: string
+      enum: [OFFLINE, AVAILABLE, ON_TRIP]
+    UpdateDriverStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status: { $ref: '#/components/schemas/DriverStatus' }
+    Driver:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        firstName: { type: string }
+        lastName: { type: string }
+        email: { type: string, format: email }
+        phoneNumber: { type: string }
+        status: { $ref: '#/components/schemas/DriverStatus' }
+        ratingAverage: { type: number, format: float }
+        ratingCount: { type: integer }
+        isVerified: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        vehicles:
+          type: array
+          items: { $ref: '#/components/schemas/Vehicle' }
+    CreateVehicleRequest:
+      type: object
+      required: [make, model, year, color, licensePlate]
+      properties:
+        make: { type: string }
+        model: { type: string }
+        year: { type: integer }
+        color: { type: string }
+        licensePlate: { type: string }
+    Vehicle:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        make: { type: string }
+        model: { type: string }
+        year: { type: integer }
+        color: { type: string }
+        licensePlate: { type: string }
+    CreateTripRequest:
+      type: object
+      required: [pickupLatitude, pickupLongitude, destinationLatitude, destinationLongitude]
+      properties:
+        pickupLatitude: { type: number, format: double, minimum: -90, maximum: 90 }
+        pickupLongitude: { type: number, format: double, minimum: -180, maximum: 180 }
+        destinationLatitude: { type: number, format: double, minimum: -90, maximum: 90 }
+        destinationLongitude: { type: number, format: double, minimum: -180, maximum: 180 }
+    TripStatus:
+      type: string
+      enum: [REQUESTED, NO_DRIVER_AVAILABLE, DRIVER_ASSIGNED, DRIVER_ARRIVED, IN_PROGRESS, COMPLETED, CANCELLED]
+    Trip:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        customerId: { type: string, format: uuid }
+        driverId: { type: string, format: uuid, nullable: true }
+        status: { $ref: '#/components/schemas/TripStatus' }
+        pickupLatitude: { type: number, format: double }
+        pickupLongitude: { type: number, format: double }
+        destinationLatitude: { type: number, format: double }
+        destinationLongitude: { type: number, format: double }
+        fare: { type: number }
+        createdAt: { type: string, format: date-time }
+        startedAt: { type: string, format: date-time, nullable: true }
+        completedAt: { type: string, format: date-time, nullable: true }
+        cancelledAt: { type: string, format: date-time, nullable: true }
+    DriverOffer:
+      type: object
+      properties:
+        offerId: { type: string, format: uuid }
+        tripId: { type: string, format: uuid }
+        driverId: { type: string, format: uuid }
+        duration: { type: number, format: double, description: ETA in seconds }
+        expiresAt: { type: string, format: date-time }
+    DriverLocationPing:
+      type: object
+      required: [driverId, latitude, longitude]
+      properties:
+        driverId: { type: string, format: uuid }
+        latitude: { type: number, format: double, minimum: -90, maximum: 90 }
+        longitude: { type: number, format: double, minimum: -180, maximum: 180 }
+        bearing: { type: number, format: float, nullable: true }
+        speed: { type: number, format: double, nullable: true }
+        activeTripId: { type: string, format: uuid, nullable: true }
+    DriverLocation:
+      type: object
+      properties:
+        driverId: { type: string, format: uuid }
+        latitude: { type: number, format: double }
+        longitude: { type: number, format: double }
+        bearing: { type: number, format: float }
+        speed: { type: number, format: double }
+        activeTripId: { type: string, format: uuid, nullable: true }
+        lastSeen: { type: string, format: date-time }
+    NearbyDriver:
+      type: object
+      properties:
+        driverId: { type: string, format: uuid }
+        latitude: { type: number, format: double }
+        longitude: { type: number, format: double }
+        distanceKm: { type: number, format: double }
+        bearing: { type: number, format: float }
+        speed: { type: number, format: double }
+        lastSeen: { type: string, format: date-time }
+    CreateRatingRequest:
+      type: object
+      required: [tripId, driverId, score]
+      properties:
+        tripId: { type: string, format: uuid }
+        driverId: { type: string, format: uuid }
+        score: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string, maxLength: 1000, nullable: true }
+    UpdateRatingRequest:
+      type: object
+      required: [ratingId, score]
+      properties:
+        ratingId: { type: string, format: uuid }
+        score: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string, maxLength: 1000, nullable: true }
+    Rating:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        tripId: { type: string, format: uuid }
+        driverId: { type: string, format: uuid }
+        customerId: { type: string, format: uuid }
+        score: { type: integer }
+        comment: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+    BuyerRequest:
+      type: object
+      required: [name, surname, identityNumber, email]
+      properties:
+        name: { type: string }
+        surname: { type: string }
+        identityNumber: { type: string }
+        email: { type: string, format: email }
+        gsmNumber: { type: string, nullable: true }
+        registrationAddress: { type: string, nullable: true }
+        city: { type: string, nullable: true }
+        country: { type: string, nullable: true }
+    Buyer:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        surname: { type: string }
+        email: { type: string, format: email }
+        gsmNumber: { type: string, nullable: true }
+        city: { type: string, nullable: true }
+        country: { type: string, nullable: true }
+    CreateCardRequest:
+      type: object
+      required: [cardAlias, expireYear, expireMonth, cardNumber, cardHolderName]
+      properties:
+        cardAlias: { type: string }
+        expireYear: { type: string }
+        expireMonth: { type: string }
+        cardNumber: { type: string }
+        cardHolderName: { type: string }
+    Card:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        lastFour: { type: string }
+        alias: { type: string }
+        isDefault: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    DriverRatingRequest:
+      type: object
+      required: [rating]
+      properties:
+        rating: { type: integer, minimum: 1, maximum: 5 }
+security:
+  - bearerAuth: []

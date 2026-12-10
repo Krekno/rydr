@@ -22,9 +22,12 @@ The API is served through Spring Cloud Gateway at `http://localhost:8080`. The g
   "lastName": "Yilmaz",
   "email": "ayla@example.com",
   "password": "password123",
-  "phoneNumber": "+905551112233"
+  "countryCode": "+90",
+  "phoneNumber": "5551112233"
 }
 ```
+
+`countryCode` is an optional separate field in the form `+90` (or `+1`, `+44`, etc.). If omitted, it defaults to `+90`. `phoneNumber` must contain **7–15 digits**; spaces, dashes, dots, and parentheses are accepted. The same rule applies to profile updates and the driver profile response, which returns `countryCode` and `phoneNumber` separately.
 
 Returns `200` with:
 
@@ -111,7 +114,7 @@ Returns a new `AuthResponse`:
   ```
 
   New passwords must be 8–72 characters.
-- `PUT /api/auth/update` is also available and accepts the full registration shape; returns `UserDto`.
+- `PUT /api/auth/update` is a legacy alias for `PUT /api/users/me`. It updates names and phone only and **never** changes email or password; returns `UserDto`.
 
   ```json
   {
@@ -190,6 +193,20 @@ These endpoints require the `ADMIN` role.
 
 Both return a driver object or an array of driver objects in the `DriverResponseDto` shape shown above.
 
+## Backend administration
+
+All `/api/admin/**` endpoints require `ROLE_ADMIN`.
+
+- `GET /api/admin/users?page=0&size=20` lists users as a `PageResponse<UserDto>`.
+- `GET /api/admin/users/{id}` returns one user.
+- `GET /api/admin/trips?status=&customerId=&driverId=&page=0&size=20` lists trips with optional filters.
+- `GET /api/admin/trips/{id}` returns one trip.
+- `GET /api/admin/trips/stats` returns totals per trip status.
+- `GET /api/admin/payments?page=0&size=20` lists payments as a `PageResponse`.
+- `GET /api/admin/payments/{id}` returns one payment.
+- `GET /api/admin/payments/stats` returns success/failed/pending counts and total paid amount.
+- `GET /api/admin/drivers` and `PATCH /api/admin/drivers/{id}/verify` remain available for driver verification.
+
 ## Trips
 
 All trip endpoints require authentication. Trip ownership and driver permissions are checked by the service.
@@ -224,11 +241,74 @@ All trip endpoints require authentication. Trip ownership and driver permissions
     "cancelledAt": null
   }
   ```
+- `POST /api/trip/estimate` returns distance, duration, and fare without creating a trip. It accepts the same body as trip creation and requires `ROLE_USER` or `ROLE_DRIVER`:
+
+  ```json
+  {
+    "distanceMeters": 2000.0,
+    "durationSeconds": 600.0,
+    "fare": 87.00,
+    "currency": "TRY"
+  }
+  ```
+
+- `POST /api/trip/route` returns the road geometry for the map without creating a trip. It accepts the same body as trip creation and requires `ROLE_USER` or `ROLE_DRIVER`:
+
+  ```json
+  {
+    "distanceMeters": 2000.0,
+    "durationSeconds": 600.0,
+    "geometry": {
+      "type": "LineString",
+      "coordinates": [[28.9784, 41.0082], [28.979, 41.015]]
+    }
+  }
+  ```
+
+  Coordinates are GeoJSON `[longitude, latitude]` pairs and can be passed to MapLibre as a `LineString` source. Returns `502` if OSRM cannot calculate the route.
+
+- `GET /api/trip/active` returns the caller's latest non-terminal trip, or `404` if there is none. Riders match `REQUESTED`, `DRIVER_ASSIGNED`, `DRIVER_ARRIVED`, and `IN_PROGRESS`; drivers match `DRIVER_ASSIGNED`, `DRIVER_ARRIVED`, and `IN_PROGRESS`.
+- `GET /api/trip/{id}/rider` returns the rider summary to the **assigned driver** only; other drivers and customers get `403`:
+
+  ```json
+  {
+    "id": "<customer-uuid>",
+    "firstName": "Ayla",
+    "lastName": "Yilmaz",
+    "countryCode": "+90",
+    "phoneNumber": "5551112233"
+  }
+  ```
+
+- `GET /api/trip/history?page=0&size=20` returns the caller's customer trips as a `PageResponse`.
+- `GET /api/trip/history/driver?page=0&size=20` returns the caller's driver trips as a `PageResponse` (requires `ROLE_DRIVER`).
 - `GET /api/trip/{id}` gets a trip the caller is allowed to access.
 - `POST /api/trip/arrived/{id}` marks arrival at pickup.
 - `POST /api/trip/start/{id}` starts the trip.
 - `POST /api/trip/cancel/{id}` cancels the trip.
 - `POST /api/trip/complete/{id}` completes the trip.
+
+A `PageResponse` has this shape:
+
+```json
+{
+  "content": [],
+  "page": 0,
+  "size": 20,
+  "totalElements": 0,
+  "totalPages": 0
+}
+```
+
+Drivers receive trip offers over the authenticated STOMP WebSocket at `/ws`. Send the access token in the STOMP `CONNECT` frame as `Authorization: Bearer <accessToken>`, then subscribe to `/user/queue/offers`. Offer notifications contain `offerId`, `tripId`, `driverId`, `duration` (ETA seconds), and `expiresAt`. The destination is scoped to the authenticated driver's JWT subject.
+
+- `GET /api/trip/offers/current` returns the driver's active offer, or `404` if there is none.
+- `POST /api/trip/offers/{offerId}/accept` accepts an active offer and returns the updated `TripResponse`.
+- `POST /api/trip/offers/{offerId}/reject` rejects an active offer and returns `204`; the next eligible driver is offered the trip.
+
+Each offer expires after 20 seconds by default (configurable with `MATCHING_OFFER_TIMEOUT_SECONDS`). An expired, rejected, or already-reserved driver is skipped. Accepting after expiry or responding to an inactive offer returns `409`.
+
+Riders receive trip-state notifications on the same authenticated STOMP connection at `/ws`, subscribed to `/user/queue/trips`. Each event has `eventId`, `tripId`, `customerId`, `driverId`, `status`, and `occurredAt`; `status` is one of `DRIVER_ASSIGNED`, `NO_DRIVER_AVAILABLE`, `DRIVER_ARRIVED`, `STARTED`, `COMPLETED`, `CANCELLED`. The queue is private to the authenticated customer.
 
 The lifecycle actions take no body and return the updated `TripResponse` in the shape shown above. `GET /api/trip/{id}` returns the same shape.
 
@@ -249,7 +329,7 @@ The lifecycle actions take no body and return the updated `TripResponse` in the 
 
 `bearing`, `speed`, and `activeTripId` are optional. Returns `204`.
 
-- `GET /api/locations/drivers/nearby?lat=41.0082&lon=28.9784&radiusKm=5&limit=10` returns an array of nearby driver location records. Defaults: `radiusKm=5.0`, `limit=10`.
+- `GET /api/locations/drivers/nearby?lat=41.0082&lon=28.9784&radiusKm=5&limit=10` returns nearby drivers with a recent heartbeat and `AVAILABLE` status. Status changes from `/api/drivers/me/status` propagate through Kafka; `OFFLINE` removes the driver's location from the Redis index. Defaults: `radiusKm=5.0`, `limit=10`.
 - `GET /api/locations/drivers/{driverId}` returns the driver's location or `404` when unavailable. A location object has this shape:
 
   ```json
@@ -265,15 +345,25 @@ The lifecycle actions take no body and return the updated `TripResponse` in the 
   ```
 - `DELETE /api/locations/drivers/{driverId}` marks the driver offline; returns `204`.
 
-### WebSocket location updates
+### WebSocket location updates and driver offers
 
-The gateway proxies `/ws/**` to the location service. Connect using STOMP at `/ws` (native WebSocket or SockJS), then publish JSON to `/app/location.ping` using the same body fields as the REST ping. The service accepts this STOMP message and updates the driver's location. The broker is configured for `/topic` and `/queue`; no location broadcast destination is currently defined by the service.
+The gateway proxies `/ws/**` to the location service. Connect using STOMP at `/ws` (native WebSocket or SockJS), providing the access token in the `CONNECT` frame as `Authorization: Bearer <accessToken>` (a space after the colon is allowed). Native clients should negotiate the `v12.stomp` subprotocol; `@stomp/stompjs` does this automatically. Driver clients can publish JSON to `/app/location.ping` using the same body fields as the REST ping; the `driverId` must match the token subject.
+
+Subscribe on the same connection to:
+
+- `/user/queue/offers` — private trip offers (driver)
+- `/user/queue/trips` — private trip-state notifications (rider)
+- `/topic/trips/{tripId}/driver-location` — live driver coordinates for a trip
+
+Trip topics require ownership: when a client subscribes to `/topic/trips/{tripId}/...`, the location service verifies with the trip service that the caller is the trip's customer or assigned driver. Other users are rejected. The allow/deny decision is cached per session for 30 seconds and fails closed when the trip service is unavailable.
+
+The broker also supports `/topic` and `/queue` destinations for location updates.
 
 ## Ratings
 
 Rating endpoints require authentication unless noted.
 
-- `POST /api/ratings` creates a rating. Body:
+- `POST /api/ratings` creates a rating for a completed trip owned by the caller. The driver profile is updated asynchronously from the `rating-changed` Kafka event. Body:
 
   ```json
   {
@@ -376,11 +466,43 @@ These endpoints require authentication. Payment processing integration is in pro
     "createdAt": "<timestamp>"
   }
   ```
-- `DELETE /api/card/{cardId}` deletes a card belonging to the caller; returns `204`.
+- `PATCH /api/card/{cardId}/default` marks a card belonging to the caller as the default and clears the previous default. Returns the updated `CardResponse`.
+- `DELETE /api/card/{cardId}` deletes a card belonging to the caller; returns `204`. Deleting the default card promotes the first remaining card.
+
+Adding a card makes it the default automatically. Use the `PATCH` endpoint to choose a different existing card.
+
+## Rider payments
+
+These endpoints return the caller's own payments. Ownership is enforced against the JWT subject; another user's payment or trip returns `404`.
+
+- `GET /api/payments/me?page=0&size=20` returns a `PageResponse<PaymentResponse>` ordered newest first.
+- `GET /api/payments/{id}` returns one payment.
+- `GET /api/payments/trip/{tripId}` returns the payment for a trip.
+
+A `PaymentResponse` has this shape:
+
+```json
+{
+  "id": "<payment-uuid>",
+  "tripId": "<trip-uuid>",
+  "passengerId": "<rider-uuid>",
+  "amount": 61.36,
+  "currency": "TRY",
+  "iyzicoPaymentId": "39319911",
+  "conversationId": "<conversation-id>",
+  "status": "SUCCESS",
+  "errorCode": null,
+  "errorMessage": null,
+  "createdAt": "<timestamp>",
+  "updatedAt": "<timestamp>"
+}
+```
+
+`status` is one of `PENDING`, `SUCCESS`, or `FAILED`. Payments are charged automatically when a trip is completed.
 
 ## Service-to-service endpoints
 
-These user-service routes are protected for the `ADMIN` or `INTERNAL` role and are not included in the gateway's explicit route predicates. Call the user service directly from trusted services.
+These user-service routes are protected for the `ADMIN` or `INTERNAL` role and are not included in the gateway's explicit route predicates. Call the user service directly from trusted services and send `X-Internal-Api-Key: <INTERNAL_API_KEY>` for service-to-service access.
 
 - `GET /api/internal/users/{id}` returns a `UserDto`.
 - `GET /api/internal/drivers/{id}` returns a `DriverResponseDto`.
