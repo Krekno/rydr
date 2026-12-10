@@ -1,80 +1,5 @@
-import java.util.Locale
-
 plugins {
 	id 'base'
-}
-
-def serviceNames = [
-	'discovery-service',
-	'gateway-service',
-	'user-service',
-	'rating-service',
-	'trip-service',
-	'location-service',
-	'matching-service',
-	'payment-service'
-]
-
-def isWindows = System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows')
-
-def loadDotEnv = {
-	def values = [:]
-	def envFile = file('.env')
-
-	if (envFile.exists()) {
-		envFile.eachLine { rawLine ->
-			def line = rawLine.trim()
-			if (!line || line.startsWith('#')) {
-				return
-			}
-
-			def separator = line.indexOf('=')
-			if (separator <= 0) {
-				return
-			}
-
-			def key = line.substring(0, separator).trim()
-			def value = line.substring(separator + 1).trim()
-
-			if (value.length() >= 2) {
-				def doubleQuoted = value.startsWith('"') && value.endsWith('"')
-				def singleQuoted = value.startsWith("'") && value.endsWith("'")
-				if (doubleQuoted || singleQuoted) {
-					value = value.substring(1, value.length() - 1)
-				}
-			}
-
-			values[key] = value
-		}
-	}
-
-	return values
-}
-
-def dotEnv = loadDotEnv()
-
-def startServiceTask = { String service, String taskName ->
-	def serviceDir = file(service)
-
-	if (!serviceDir.isDirectory()) {
-		throw new GradleException("Service directory not found: ${serviceDir}")
-	}
-
-	def wrapper = new File(serviceDir, isWindows ? 'gradlew.bat' : 'gradlew')
-	if (!wrapper.exists()) {
-		throw new GradleException("Gradle wrapper not found: ${wrapper}")
-	}
-
-	def command = isWindows
-		? ['cmd.exe', '/c', wrapper.absolutePath, taskName, '--console=plain', '--no-daemon']
-		: [wrapper.absolutePath, taskName, '--console=plain', '--no-daemon']
-
-	def builder = new ProcessBuilder(command)
-	builder.directory(serviceDir)
-	builder.inheritIO()
-	builder.environment().putAll(dotEnv)
-
-	return builder.start()
 }
 
 tasks.register('infraUp', Exec) {
@@ -91,144 +16,37 @@ tasks.register('infraDown', Exec) {
 	commandLine 'docker', 'compose', '--profile', 'infra', 'down'
 }
 
-tasks.register('runService') {
+tasks.register('runService', Exec) {
 	group = 'rydr'
 	description = 'Run one backend service. Example: ./gradlew runService -Pservice=user-service'
-
-	doLast {
-		def service = project.findProperty('service')?.toString()
-
-		if (!service) {
-			throw new GradleException('Pass -Pservice=<name>. Known services: ' + serviceNames.join(', '))
-		}
-
-		if (!serviceNames.contains(service)) {
-			throw new GradleException("Unknown service '${service}'. Known services: " + serviceNames.join(', '))
-		}
-
-		println "Starting ${service}..."
-		def process = startServiceTask(service, 'bootRun')
-		def exitCode = process.waitFor()
-
-		if (exitCode != 0) {
-			throw new GradleException("${service} exited with code ${exitCode}")
-		}
-	}
+	workingDir rootDir
+	commandLine 'node', 'scripts/run-services.js', 'runService', project.findProperty('service')?.toString() ?: ''
 }
 
-tasks.register('runAll') {
+tasks.register('runAll', Exec) {
 	group = 'rydr'
 	description = 'Run discovery first, then every other backend service until Ctrl+C.'
-
-	doLast {
-		def processes = []
-		def shutdown = new Thread({
-			processes.each { process ->
-				if (process.isAlive()) {
-					process.destroy()
-				}
-			}
-		} as Runnable)
-
-		Runtime.runtime.addShutdownHook(shutdown)
-
-		try {
-			println 'Starting discovery-service...'
-			processes << startServiceTask('discovery-service', 'bootRun')
-			Thread.sleep(10000)
-
-			serviceNames.findAll { it != 'discovery-service' }.each { service ->
-				println "Starting ${service}..."
-				processes << startServiceTask(service, 'bootRun')
-				Thread.sleep(300)
-			}
-
-			println ''
-			println 'All backend services started. Press Ctrl+C to stop them.'
-			println 'Infrastructure must be running: ./gradlew infraUp'
-			println ''
-
-			while (processes.any { it.isAlive() }) {
-				Thread.sleep(2000)
-			}
-
-			def failed = processes.findAll { !it.isAlive() && it.exitValue() != 0 }
-			if (!failed.isEmpty()) {
-				throw new GradleException('One or more services exited with a non-zero status.')
-			}
-		} finally {
-			processes.each { process ->
-				if (process.isAlive()) {
-					process.destroy()
-				}
-			}
-
-			try {
-				Runtime.runtime.removeShutdownHook(shutdown)
-			} catch (IllegalStateException ignored) {
-				// JVM is already shutting down.
-			}
-		}
-	}
+	workingDir rootDir
+	mustRunAfter 'infraUp'
+	commandLine 'node', 'scripts/run-services.js', 'runAll'
 }
 
 tasks.register('dev') {
 	group = 'rydr'
 	description = 'Start infrastructure and all backend services.'
-
 	dependsOn 'infraUp', 'runAll'
 }
 
-tasks.register('testAll') {
+tasks.register('testAll', Exec) {
 	group = 'rydr'
 	description = 'Run the Gradle test suite for every backend service.'
-
-	doLast {
-		def failures = []
-
-		serviceNames.each { service ->
-			println ''
-			println "Testing ${service}..."
-			def process = startServiceTask(service, 'test')
-			def exitCode = process.waitFor()
-
-			if (exitCode != 0) {
-				failures << service
-			}
-		}
-
-		if (!failures.isEmpty()) {
-			throw new GradleException('Tests failed for: ' + failures.join(', '))
-		}
-
-		println ''
-		println 'All backend service tests passed.'
-	}
+	workingDir rootDir
+	commandLine 'node', 'scripts/run-services.js', 'testAll'
 }
 
-tasks.register('buildAll') {
+tasks.register('buildAll', Exec) {
 	group = 'rydr'
 	description = 'Build every backend service, including tests.'
-
-	doLast {
-		def failures = []
-
-		serviceNames.each { service ->
-			println ''
-			println "Building ${service}..."
-			def process = startServiceTask(service, 'build')
-			def exitCode = process.waitFor()
-
-			if (exitCode != 0) {
-				failures << service
-			}
-		}
-
-		if (!failures.isEmpty()) {
-			throw new GradleException('Builds failed for: ' + failures.join(', '))
-		}
-
-		println ''
-		println 'All backend services built successfully.'
-	}
+	workingDir rootDir
+	commandLine 'node', 'scripts/run-services.js', 'buildAll'
 }

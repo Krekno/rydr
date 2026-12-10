@@ -132,7 +132,7 @@ Other root tasks:
 ./gradlew infraDown                           # stop infrastructure
 ```
 
-`runAll`, `runService`, `testAll`, and `buildAll` load `.env` from the repository root into each child process. Individual services still have their own Gradle wrappers and can be run from their directories:
+`runAll`, `runService`, `testAll`, and `buildAll` delegate to [`scripts/run-services.js`](./scripts/run-services.js), which loads `.env` from the repository root into each child process. The runner uses only Node.js built-ins, so no extra packages are required. Individual services still have their own Gradle wrappers and can be run from their directories:
 
 ```bash
 cd user-service
