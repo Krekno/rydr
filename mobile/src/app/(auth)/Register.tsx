@@ -1,167 +1,252 @@
-import { useState } from 'react';
+import { KeyboardScreen } from "@/components/ui/KeyboardScreen"
+import { useSession } from "@/contexts/SessionContext"
+import api from "@/lib/api"
+import { errorMessage } from "@/lib/errors"
 import {
-  ActivityIndicator,
-  Alert,
-  KeyboardAvoidingView,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput
-} from 'react-native';
+	isValidCountryCode,
+	isValidEmail,
+	isValidPassword,
+	isValidPhoneNumber
+} from "@/lib/validation"
+import type { AuthResponse } from "@/types/auth"
+import { Link } from "expo-router"
+import { useState } from "react"
+import {
+	ActivityIndicator,
+	Pressable,
+	StyleSheet,
+	Text,
+	TextInput,
+	View
+} from "react-native"
+import { SafeAreaView } from "react-native-safe-area-context"
 
-import { useAuth } from '@/contexts/AuthContext';
-import api from '@/services/api';
-import { AuthResponse } from '@/types/auth';
-import { Platform } from 'react-native';
+export default function RegisterScreen() {
+	const { signIn } = useSession()
 
-export default function Login() {
+	const [firstName, setFirstName] = useState("")
+	const [lastName, setLastName] = useState("")
+	const [email, setEmail] = useState("")
+	const [password, setPassword] = useState("")
+	const [countryCode, setCountryCode] = useState("+90")
+	const [phoneNumber, setPhoneNumber] = useState("")
+	const [loading, setLoading] = useState(false)
+	const [error, setError] = useState<string | null>(null)
 
-  const { signIn } = useAuth()
+	function validate(): string | null {
+		if (!firstName.trim() || !lastName.trim()) {
+			return "First and last name are required."
+		}
+		if (!isValidEmail(email)) {
+			return "Enter a valid email address."
+		}
+		if (!isValidPassword(password)) {
+			return "Password must be 8–72 characters."
+		}
+		if (!isValidCountryCode(countryCode)) {
+			return "Country code must look like +90."
+		}
+		if (!isValidPhoneNumber(phoneNumber)) {
+			return "Phone number must contain 7–15 digits."
+		}
+		return null
+	}
 
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [loading, setLoading] = useState(false);
+	async function handleRegister() {
+		const validationError = validate()
+		if (validationError) {
+			setError(validationError)
+			return
+		}
 
-  async function handleRegister() {
-    try {
-      setLoading(true);
+		setLoading(true)
+		setError(null)
 
-      const response = await api.post<AuthResponse>('/api/auth/register', {
-        firstName,
-        lastName,
-        email,
-        password,
-        phoneNumber,
-      });
+		try {
+			const response = await api.post<AuthResponse>("/api/auth/register", {
+				firstName: firstName.trim(),
+				lastName: lastName.trim(),
+				email: email.trim(),
+				password,
+				countryCode: countryCode.trim(),
+				phoneNumber: phoneNumber.trim()
+			})
 
-      await signIn(
-        response.data.accessToken,
-        response.data.refreshToken
-      );
+			await signIn(response.data.accessToken, response.data.refreshToken)
+		} catch (requestError) {
+			setError(errorMessage(requestError))
+		} finally {
+			setLoading(false)
+		}
+	}
 
-      console.log(response);
+	return (
+		<SafeAreaView style={styles.safeArea}>
+			<KeyboardScreen contentContainerStyle={styles.container}>
+					<Text style={styles.eyebrow}>RYDR</Text>
+					<Text style={styles.title}>Create an account.</Text>
+					<Text style={styles.subtitle}>Ride now, drive later.</Text>
 
-    } catch (e) {
-      console.log(e);
-      Alert.alert('Register failed', 'Please check your credentials.');
+					{error ? <Text style={styles.error}>{error}</Text> : null}
 
-    } finally {
-      setLoading(false);
+					<View style={styles.row}>
+						<TextInput
+							style={[styles.input, styles.half]}
+							placeholder="First name"
+							value={firstName}
+							onChangeText={setFirstName}
+							autoCapitalize="words"
+							textContentType="givenName"
+						/>
+						<TextInput
+							style={[styles.input, styles.half]}
+							placeholder="Last name"
+							value={lastName}
+							onChangeText={setLastName}
+							autoCapitalize="words"
+							textContentType="familyName"
+						/>
+					</View>
 
-    }
-  }
+					<TextInput
+						style={styles.input}
+						placeholder="Email address"
+						value={email}
+						onChangeText={setEmail}
+						keyboardType="email-address"
+						autoCapitalize="none"
+						autoComplete="email"
+						textContentType="emailAddress"
+					/>
 
-  return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
-      <ScrollView
-        contentContainerStyle={styles.container}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <Text style={styles.title}>Welcome.</Text>
-        <Text style={styles.subtitle}>Register to continue.</Text>
+					<TextInput
+						style={styles.input}
+						placeholder="Password (8–72 characters)"
+						value={password}
+						onChangeText={setPassword}
+						secureTextEntry
+						autoComplete="new-password"
+						textContentType="newPassword"
+					/>
 
-        <TextInput
-          style={styles.input}
-          placeholder="First Name"
-          value={firstName}
-          onChangeText={setFirstName}
-        />
+					<View style={styles.phoneRow}>
+						<TextInput
+							style={[styles.input, styles.countryCode]}
+							placeholder="+90"
+							value={countryCode}
+							onChangeText={setCountryCode}
+							keyboardType="phone-pad"
+						/>
+						<TextInput
+							style={[styles.input, styles.phoneNumber]}
+							placeholder="Phone number"
+							value={phoneNumber}
+							onChangeText={setPhoneNumber}
+							keyboardType="phone-pad"
+							textContentType="telephoneNumber"
+						/>
+					</View>
 
-        <TextInput
-          style={styles.input}
-          placeholder="Last Name"
-          value={lastName}
-          onChangeText={setLastName}
-        />
+					<Pressable
+						style={[styles.button, loading && styles.buttonDisabled]}
+						onPress={handleRegister}
+						disabled={loading}
+					>
+						{loading ? (
+							<ActivityIndicator color="#fff" />
+						) : (
+							<Text style={styles.buttonText}>Register</Text>
+						)}
+					</Pressable>
 
-        <TextInput
-          style={styles.input}
-          placeholder="Email address"
-          value={email}
-          onChangeText={setEmail}
-          keyboardType="email-address"
-          autoCapitalize="none"
-        />
-
-        <TextInput
-          style={styles.input}
-          placeholder="Password (minimum 8 characters)"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-        />
-
-        <TextInput
-          style={styles.input}
-          placeholder="Phone Number"
-          value={phoneNumber}
-          onChangeText={setPhoneNumber}
-          keyboardType="phone-pad"
-        />
-
-        <Pressable
-          style={styles.button}
-          onPress={handleRegister}
-          disabled={loading}
-        >
-          {loading ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.buttonText}>Register</Text>
-          )}
-        </Pressable>
-      </ScrollView>
-    </KeyboardAvoidingView>
-  );
+					<Link href="/login" style={styles.link}>
+						Already have an account? Sign in
+					</Link>
+			</KeyboardScreen>
+		</SafeAreaView>
+	)
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flexGrow: 1,
-    backgroundColor: '#fff',
-    padding: 24,
-    justifyContent: 'center',
-  },
-
-  title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    marginBottom: 8,
-  },
-
-  subtitle: {
-    fontSize: 16,
-    color: '#777',
-    marginBottom: 32,
-  },
-
-  input: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
-    padding: 16,
-    marginBottom: 16,
-    fontSize: 16,
-  },
-
-  button: {
-    backgroundColor: '#000',
-    padding: 18,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-
-  buttonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-});
+	safeArea: {
+		flex: 1,
+		backgroundColor: "#fff"
+	},
+	container: {
+		flexGrow: 1,
+		padding: 24,
+		justifyContent: "center"
+	},
+	eyebrow: {
+		fontSize: 12,
+		fontWeight: "700",
+		letterSpacing: 2,
+		color: "#208AEF",
+		marginBottom: 10
+	},
+	title: {
+		fontSize: 32,
+		fontWeight: "700",
+		color: "#111",
+		marginBottom: 8
+	},
+	subtitle: {
+		fontSize: 16,
+		color: "#5C6270",
+		marginBottom: 24
+	},
+	input: {
+		borderWidth: 1,
+		borderColor: "#DDE1E7",
+		borderRadius: 12,
+		paddingHorizontal: 16,
+		paddingVertical: 15,
+		marginBottom: 14,
+		fontSize: 16,
+		backgroundColor: "#FBFCFD"
+	},
+	row: {
+		flexDirection: "row",
+		gap: 10
+	},
+	half: {
+		flex: 1
+	},
+	phoneRow: {
+		flexDirection: "row",
+		gap: 10
+	},
+	countryCode: {
+		width: 88
+	},
+	phoneNumber: {
+		flex: 1
+	},
+	button: {
+		backgroundColor: "#111",
+		paddingVertical: 17,
+		borderRadius: 12,
+		alignItems: "center",
+		marginTop: 6
+	},
+	buttonDisabled: {
+		opacity: 0.6
+	},
+	buttonText: {
+		color: "#fff",
+		fontSize: 16,
+		fontWeight: "600"
+	},
+	link: {
+		marginTop: 24,
+		textAlign: "center",
+		fontSize: 15,
+		color: "#208AEF"
+	},
+	error: {
+		color: "#C62828",
+		fontSize: 14,
+		lineHeight: 20,
+		marginBottom: 16
+	}
+})

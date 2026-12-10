@@ -1,56 +1,192 @@
-# Welcome to your Expo app 👋
+# Rydr Mobile
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Rider and driver app for Rydr, built with **Expo SDK 58**, **React Native 0.88**, **TypeScript**, and **Expo Router**.
 
-## Get started
+## Current status
 
-1. Install dependencies
+Implemented:
 
-   ```bash
-   npm install
-   ```
+- Login, register, logout, session restore, automatic token refresh
+- Profile read/update, password change, country code + phone validation
+- Rider booking without a map:
+  - current location or manual pickup
+  - Nominatim destination search
+  - fare estimate
+  - active-trip guard
+- Trip matching and status:
+  - STOMP trip notifications
+  - textual live tracking with driver distance
+  - cancel, history, deep links
+- Driver flow:
+  - dashboard, status, verified/pending state
+  - vehicles
+  - foreground location pings
+  - offers with countdown, accept/reject
+  - arrived/start/complete
+  - rider name/phone
+  - driver history
+- Payments:
+  - buyer profile
+  - cards, default card selection
+  - payment history
+  - per-trip payment status with a refresh button
+- Ratings:
+  - create, update, delete
+  - completed-trip integration
 
-2. Start the app
+Remaining:
 
-   ```bash
-   npx expo start
-   ```
+- MapLibre map, route polyline, driver marker
+- Background driver location
+- Push notifications
+- Physical-device keyboard/geolocation verification
+- EAS production builds
 
-In the output, you'll find options to open the app in a
+The app is **Expo Go compatible** until MapLibre/background location are added.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## Requirements
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+- Node.js 20+
+- npm
+- Expo Go on a phone
+- Rydr backend running on the same network
 
-## Get a fresh project
-
-When you're ready, run:
+## Setup
 
 ```bash
-npm run reset-project
+npm install
+npx expo install --fix
+npx expo-doctor
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+## Run
 
-### Other setup steps
+Until the map phase:
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```bash
+npx expo start --go
+```
 
-## Learn more
+`expo-dev-client` is installed, so plain `npx expo start` may prefer a development build. `--go` forces Expo Go.
 
-To learn more about developing your project with Expo, look at the following resources:
+Other scripts:
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```bash
+npm run android
+npm run ios
+npm run web
+npm run typecheck
+npm run lint
+npm test
+```
 
-## Join the community
+## Environment
 
-Join our community of developers creating universal apps.
+Create `mobile/.env` if the API cannot be derived from the Expo host:
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```text
+EXPO_PUBLIC_API_URL=http://192.168.1.50:8080
+# Optional, defaults to the API host with ws://
+# EXPO_PUBLIC_WS_URL=ws://192.168.1.50:8080
+```
+
+In development, the app derives the gateway URL from `Constants.expoConfig.hostUri` as `http://<dev-host>:8080`. Production/EAS builds require `EXPO_PUBLIC_API_URL`.
+
+The WebSocket endpoint is `ws://<gateway>/ws`.
+
+## Architecture
+
+```text
+src/
+  app/                 Expo Router routes
+    (auth)/            login, register
+    (app)/             authenticated stack
+      (tabs)/          Ride, Trips, Drive, Profile
+      booking.tsx      booking + estimate
+      trip/[id].tsx    trip detail, matching, lifecycle
+      payment/         payments and cards
+      driver/          vehicles and driver history
+      rating/[tripId].tsx
+  components/ui/       buttons, cards, fields, states, keyboard screen
+  contexts/            session provider
+  features/
+    realtime/          STOMP provider and hooks
+    trips/             APIs and React Query hooks
+    location/          pings and current-location hook
+    geocoding/         Nominatim client with throttle/cache
+    driver/            driver APIs, offer card, pinger
+    payment/           buyer/cards/payments
+    ratings/           rating APIs and hooks
+  lib/                 API client, errors, config, query client, geo
+  services/            token storage and refresh
+```
+
+### Session
+
+- Access token lasts 15 minutes.
+- A single-flight interceptor refreshes it on `401` and retries the request.
+- Refresh tokens rotate; the backend keeps one refresh token per user, so two devices should use different accounts.
+- Tokens use SecureStore on native and `localStorage` on web.
+
+### Realtime
+
+One STOMP connection per authenticated session:
+
+- `v12.stomp`
+- Bearer token in CONNECT
+- reconnect with token refresh
+- `/user/queue/trips`
+- `/user/queue/offers`
+- `/topic/trips/{id}/driver-location`
+- `/app/location.ping`
+
+Trip topics verify that the caller is the trip customer or assigned driver.
+
+### Geocoding
+
+- Nominatim public API
+- maximum 1 request/second
+- 800 ms input debounce
+- 5-minute cache
+- `User-Agent: Rydr/1.0`
+- “© OpenStreetMap contributors”
+
+Public Nominatim is suitable for development. For production volume, use a proxy or self-hosted instance.
+
+## Testing with two devices
+
+Use two different accounts. Do not use the same account on both devices.
+
+1. Start `npx expo start --go --lan`.
+2. Scan the same QR/URL on both phones.
+3. Phone A: passenger account.
+4. Phone B: driver account.
+5. Driver goes online and grants location permission.
+6. Passenger requests from a pickup near the driver.
+7. Driver accepts within 20 seconds, then arrives/starts/completes.
+
+With one phone, use the phone for one role and `npx expo start --web --port 8081` on the PC for the other.
+
+Driver locations expire after 60 seconds if the driver app stops pinging. Keep the driver app online and in the foreground.
+
+## Map phase
+
+MapLibre and background location are intentionally deferred so Expo Go remains usable. Adding them requires:
+
+- `@maplibre/maplibre-react-native`
+- `expo-task-manager` for background location
+- a development build via `npx expo run:*` or `eas build --profile development`
+
+## EAS
+
+`eas.json` contains `development`, `preview`, and `production` profiles. Production builds require `EXPO_PUBLIC_API_URL`.
+
+## Known limitations
+
+- No in-app map or map-based tracking yet
+- No background location
+- No closed-app push notifications
+- Manual payment-status refresh, no polling
+- No refunds/3DS/PDF receipts
+- Web is a development preview, not a product target
+- Nominatim usage must respect the public Nominatim policy
