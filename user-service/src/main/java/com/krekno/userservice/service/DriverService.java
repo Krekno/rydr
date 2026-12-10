@@ -2,6 +2,7 @@ package com.krekno.userservice.service;
 
 import com.krekno.userservice.dto.DriverResponseDto;
 import com.krekno.userservice.dto.VehicleDto;
+import com.krekno.userservice.dto.event.DriverStatusEvent;
 import com.krekno.userservice.entity.Driver;
 import com.krekno.userservice.entity.User;
 import com.krekno.userservice.entity.enums.DriverStatus;
@@ -25,6 +26,7 @@ public class DriverService {
 
     private final DriverRepository driverRepository;
     private final UserRepository userRepository;
+    private final OutboxService outboxService;
 
     @Transactional
     public DriverResponseDto applyAsDriver(Authentication authentication) {
@@ -80,20 +82,19 @@ public class DriverService {
 
         driver.setStatus(newStatus);
         driverRepository.save(driver);
+        outboxService.saveEvent(userId, "DriverStatusChanged", "driver-status",
+                new DriverStatusEvent(UUID.randomUUID(), userId, null, newStatus));
         return mapToDto(driver);
     }
 
     @Transactional(readOnly = true)
     public DriverResponseDto getDriverById(UUID driverId) {
-        Driver driver = driverRepository.findById(driverId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Driver not found"));
-        return mapToDto(driver);
+        return mapToDto(findDriver(driverId));
     }
 
     @Transactional
     public DriverResponseDto updateRating(UUID driverId, int newRating) {
-        Driver driver = driverRepository.findById(driverId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Driver not found"));
+        Driver driver = findDriver(driverId);
 
         float currentAvg = driver.getRatingAverage() != null ? driver.getRatingAverage() : 5.0f;
         int currentCount = driver.getRatingCount() != null ? driver.getRatingCount() : 0;
@@ -108,8 +109,7 @@ public class DriverService {
 
     @Transactional
     public DriverResponseDto setDriverStatusInternal(UUID driverId, DriverStatus newStatus) {
-        Driver driver = driverRepository.findById(driverId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Driver not found"));
+        Driver driver = findDriver(driverId);
         driver.setStatus(newStatus);
         driverRepository.save(driver);
         return mapToDto(driver);
@@ -126,11 +126,21 @@ public class DriverService {
 
     @Transactional
     public DriverResponseDto verifyDriver(UUID driverId, boolean verified) {
-        Driver driver = driverRepository.findById(driverId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Driver not found"));
+        Driver driver = findDriver(driverId);
         driver.setIsVerified(verified);
         driverRepository.save(driver);
         return mapToDto(driver);
+    }
+
+    /**
+     * Trip/location/offer flows use the JWT subject (the user id) as the driver identity,
+     * while some older admin/internal endpoints pass the Driver row id. Accept both until the
+     * public contract is fully standardized on the user id.
+     */
+    private Driver findDriver(UUID driverOrUserId) {
+        return driverRepository.findByUserId(driverOrUserId)
+                .or(() -> driverRepository.findById(driverOrUserId))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Driver not found"));
     }
 
     public DriverResponseDto mapToDto(Driver driver) {
@@ -147,6 +157,7 @@ public class DriverService {
                 user != null ? user.getFirstName() : null,
                 user != null ? user.getLastName() : null,
                 user != null ? user.getEmail() : null,
+                user != null && user.getCountryCode() != null ? user.getCountryCode() : "+90",
                 user != null ? user.getPhoneNumber() : null,
                 driver.getStatus(),
                 driver.getRatingAverage(),

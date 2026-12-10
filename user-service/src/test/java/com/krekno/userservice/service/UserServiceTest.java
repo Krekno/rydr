@@ -71,7 +71,22 @@ class UserServiceTest {
         assertEquals(registration.phoneNumber(), result.getPhoneNumber());
         assertEquals("encoded-password", result.getPassword());
         assertEquals(Role.ROLE_USER, result.getRole());
+        assertEquals("+90", result.getCountryCode());
         assertNotNull(result.getCreatedAt());
+    }
+
+    @Test
+    void createUserStoresSeparateCountryCode() {
+        RegisterDto dto = new RegisterDto("Ada", "Lovelace", "ada@example.com",
+                "password123", "+1", "2025550123");
+        when(passwords.encode(dto.password())).thenReturn("encoded");
+
+        service.createUser(dto);
+
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(repository).save(saved.capture());
+        assertEquals("+1", saved.getValue().getCountryCode());
+        assertEquals("2025550123", saved.getValue().getPhoneNumber());
     }
 
     @Test
@@ -159,9 +174,21 @@ class UserServiceTest {
         assertStatus(HttpStatus.NOT_FOUND, () -> service.getUserProfile(authentication));
         assertStatus(HttpStatus.NOT_FOUND, () -> service.getUserById(user.getId()));
         assertStatus(HttpStatus.NOT_FOUND, () -> service.updateProfile(authentication, new UpdateUserRequest("New", "Name", "123")));
-        assertStatus(HttpStatus.NOT_FOUND, () -> service.updateUser(authentication, registration));
         assertStatus(HttpStatus.NOT_FOUND, () -> service.changePassword(authentication, new ChangePasswordRequest("old", "new-password")));
         verify(repository, never()).save(any());
+    }
+
+    @Test
+    void listUsersMapsAPage() {
+        var pageable = org.springframework.data.domain.PageRequest.of(0, 20);
+        when(repository.findAll(pageable))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(java.util.List.of(user), pageable, 1));
+
+        var response = service.listUsers(pageable);
+
+        assertEquals(1, response.content().size());
+        assertEquals(user.getId(), response.content().getFirst().id());
+        assertEquals(1, response.totalElements());
     }
 
     @Test
@@ -199,34 +226,6 @@ class UserServiceTest {
         assertEquals("Ada", user.getFirstName());
         assertEquals(registration.phoneNumber(), user.getPhoneNumber());
         verify(repository, never()).save(any());
-    }
-
-    @ParameterizedTest
-    @NullAndEmptySource
-    @ValueSource(strings = "   ")
-    void updateUserPreservesPasswordWhenNoReplacementIsProvided(String password) {
-        when(repository.findById(user.getId())).thenReturn(Optional.of(user));
-
-        UserDto result = service.updateUser(authentication, new RegisterDto("Grace", "Hopper", "grace@example.com", password, "123"));
-
-        assertEquals("Grace", result.firstName());
-        assertEquals("Hopper", result.lastName());
-        assertEquals("grace@example.com", result.email());
-        assertEquals("123", result.phoneNumber());
-        assertEquals("old-hash", user.getPassword());
-        verifyNoInteractions(passwords);
-        verify(repository).save(user);
-    }
-
-    @Test
-    void updateUserEncodesReplacementPassword() {
-        when(repository.findById(user.getId())).thenReturn(Optional.of(user));
-        when(passwords.encode(registration.password())).thenReturn("new-hash");
-
-        service.updateUser(authentication, registration);
-
-        assertEquals("new-hash", user.getPassword());
-        verify(repository).save(user);
     }
 
     @Test

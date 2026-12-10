@@ -5,6 +5,7 @@ import com.krekno.userservice.entity.User;
 import com.krekno.userservice.entity.enums.Role;
 import com.krekno.userservice.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -43,6 +44,7 @@ public class UserService {
                 .lastName(registerDto.lastName())
                 .email(registerDto.email())
                 .password(passwordEncoder.encode(registerDto.password()))
+                .countryCode(countryCodeOrDefault(registerDto.countryCode()))
                 .phoneNumber(registerDto.phoneNumber())
                 .role(Role.ROLE_USER)
                 .createdAt(now)
@@ -95,34 +97,10 @@ public class UserService {
 
         user.setFirstName(request.firstName());
         user.setLastName(request.lastName());
+        user.setCountryCode(countryCodeOrDefault(request.countryCode(), user.getCountryCode()));
         user.setPhoneNumber(request.phoneNumber());
         userRepository.save(user);
 
-        return mapToDto(user);
-    }
-
-    @Transactional
-    public UserDto updateUser(Authentication authentication, RegisterDto registerDto) {
-        User user = userRepository.findById(UUID.fromString(authentication.getName()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
-
-        if (!user.getEmail().equals(registerDto.email()) &&
-                userRepository.existsByEmail(registerDto.email())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already exists");
-        }
-        if (!user.getPhoneNumber().equals(registerDto.phoneNumber()) &&
-                userRepository.existsByPhoneNumber(registerDto.phoneNumber())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Phone number already exists");
-        }
-
-        user.setFirstName(registerDto.firstName());
-        user.setLastName(registerDto.lastName());
-        user.setEmail(registerDto.email());
-        user.setPhoneNumber(registerDto.phoneNumber());
-        if (registerDto.password() != null && !registerDto.password().isBlank()) {
-            user.setPassword(passwordEncoder.encode(registerDto.password()));
-        }
-        userRepository.save(user);
         return mapToDto(user);
     }
 
@@ -139,10 +117,16 @@ public class UserService {
         userRepository.save(user);
     }
 
+    @Transactional(readOnly = true)
     public UserDto getUserById(UUID userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
         return mapToDto(user);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<UserDto> listUsers(Pageable pageable) {
+        return PageResponse.from(userRepository.findAll(pageable).map(this::mapToDto));
     }
 
     private UserDto mapToDto(User user) {
@@ -151,8 +135,20 @@ public class UserService {
                 user.getFirstName(),
                 user.getLastName(),
                 user.getEmail(),
+                countryCodeOrDefault(user.getCountryCode()),
                 user.getPhoneNumber(),
                 user.getRole().name()
         );
+    }
+
+    private static String countryCodeOrDefault(String countryCode) {
+        return countryCodeOrDefault(countryCode, "+90");
+    }
+
+    private static String countryCodeOrDefault(String countryCode, String fallback) {
+        if (countryCode != null && !countryCode.isBlank()) {
+            return countryCode.trim();
+        }
+        return fallback != null && !fallback.isBlank() ? fallback : "+90";
     }
 }

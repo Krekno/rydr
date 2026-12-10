@@ -4,6 +4,7 @@ import com.krekno.userservice.dto.AuthResponse;
 import com.krekno.userservice.dto.LoginDto;
 import com.krekno.userservice.dto.RefreshTokenRequest;
 import com.krekno.userservice.dto.RegisterDto;
+import com.krekno.userservice.dto.UpdateUserRequest;
 import com.krekno.userservice.dto.UserDto;
 import com.krekno.userservice.service.UserService;
 import jakarta.validation.Valid;
@@ -44,8 +45,9 @@ public class UserController {
 
     @PutMapping("/update")
     public ResponseEntity<UserDto> updateUser(Authentication authentication,
-                                              @RequestBody @Valid RegisterDto registerDto) {
-        return ResponseEntity.ok(userService.updateUser(authentication, registerDto));
+                                              @RequestBody @Valid UpdateUserRequest request) {
+        // Legacy alias for PUT /api/users/me. It must never change email or password.
+        return ResponseEntity.ok(userService.updateProfile(authentication, request));
     }
 
 }

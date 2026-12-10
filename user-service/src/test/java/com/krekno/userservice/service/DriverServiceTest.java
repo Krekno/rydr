@@ -1,6 +1,7 @@
 package com.krekno.userservice.service;
 
 import com.krekno.userservice.dto.DriverResponseDto;
+import com.krekno.userservice.dto.event.DriverStatusEvent;
 import com.krekno.userservice.entity.Driver;
 import com.krekno.userservice.entity.User;
 import com.krekno.userservice.entity.enums.DriverStatus;
@@ -32,6 +33,7 @@ import static org.mockito.Mockito.*;
 class DriverServiceTest {
     @Mock DriverRepository repository;
     @Mock UserRepository users;
+    @Mock OutboxService outboxService;
     private DriverService service;
     private User user;
     private Driver driver;
@@ -39,7 +41,7 @@ class DriverServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new DriverService(repository, users);
+        service = new DriverService(repository, users, outboxService);
         user = User.builder().id(UUID.randomUUID()).firstName("Ada").lastName("Lovelace")
                 .email("ada@example.com").phoneNumber("123").role(Role.ROLE_USER).build();
         driver = Driver.builder().id(UUID.randomUUID()).user(user).status(DriverStatus.OFFLINE)
@@ -201,6 +203,74 @@ class DriverServiceTest {
         assertStatus(HttpStatus.NOT_FOUND, () -> service.verifyDriver(driver.getId(), true));
         assertStatus(HttpStatus.NOT_FOUND, () -> service.setDriverStatusInternal(driver.getId(), DriverStatus.OFFLINE));
         verify(repository, never()).save(any());
+    }
+
+    @Test
+    void lookupResolvesUserIdBeforeFallingBackToDriverRowId() {
+        when(repository.findByUserId(user.getId())).thenReturn(Optional.of(driver));
+
+        DriverResponseDto result = service.getDriverById(user.getId());
+
+        assertEquals(driver.getId(), result.id());
+        assertEquals(user.getId(), result.userId());
+        verify(repository, never()).findById(user.getId());
+    }
+
+    @Test
+    void ratingResolvesUserIdWhenTripUsesTheJwtSubject() {
+        when(repository.findByUserId(user.getId())).thenReturn(Optional.of(driver));
+
+        DriverResponseDto result = service.updateRating(user.getId(), 5);
+
+        assertEquals(3, result.ratingCount());
+        assertEquals(4.3333f, result.ratingAverage(), 0.001f);
+        verify(repository).save(driver);
+    }
+
+    @Test
+    void updateStatus_writesDriverStatusEventToOutbox() {
+        driver.setIsVerified(true);
+        when(repository.findByUserId(user.getId())).thenReturn(Optional.of(driver));
+
+        service.updateStatus(authentication, DriverStatus.AVAILABLE);
+
+        ArgumentCaptor<DriverStatusEvent> captor = ArgumentCaptor.forClass(DriverStatusEvent.class);
+        verify(outboxService).saveEvent(eq(user.getId()), eq("DriverStatusChanged"), eq("driver-status"), captor.capture());
+        DriverStatusEvent event = captor.getValue();
+        assertNotNull(event.eventId());
+        assertEquals(user.getId(), event.driverId());
+        assertNull(event.tripId());
+        assertEquals(DriverStatus.AVAILABLE, event.status());
+    }
+
+    @Test
+    void updateStatus_whenForbidden_doesNotPublish() {
+        when(repository.findByUserId(user.getId())).thenReturn(Optional.of(driver));
+
+        assertStatus(HttpStatus.FORBIDDEN, () -> service.updateStatus(authentication, DriverStatus.AVAILABLE));
+
+        verifyNoInteractions(outboxService);
+    }
+
+    @Test
+    void updateStatus_whenConflict_doesNotPublish() {
+        driver.setIsVerified(true);
+        driver.setStatus(DriverStatus.ON_TRIP);
+        when(repository.findByUserId(user.getId())).thenReturn(Optional.of(driver));
+
+        assertStatus(HttpStatus.CONFLICT, () -> service.updateStatus(authentication, DriverStatus.AVAILABLE));
+
+        verifyNoInteractions(outboxService);
+    }
+
+    @Test
+    void updateStatus_whenOutboxFails_propagatesTheFailure() {
+        driver.setIsVerified(true);
+        when(repository.findByUserId(user.getId())).thenReturn(Optional.of(driver));
+        doThrow(new IllegalStateException("outbox down"))
+                .when(outboxService).saveEvent(any(), anyString(), anyString(), any());
+
+        assertThrows(IllegalStateException.class, () -> service.updateStatus(authentication, DriverStatus.AVAILABLE));
     }
 
     private static void assertStatus(HttpStatus status, org.junit.jupiter.api.function.Executable action) {

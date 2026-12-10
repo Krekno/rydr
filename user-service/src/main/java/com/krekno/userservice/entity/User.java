@@ -38,6 +38,11 @@ public class User {
     @NotBlank(message = "password can't be empty")
     private String password;
 
+    @Column(name = "country_code", nullable = false, length = 5,
+            columnDefinition = "varchar(5) not null default '+90'")
+    @NotBlank(message = "country code can't be empty")
+    private String countryCode;
+
     @Column(name = "phone_number", nullable = false, unique = true)
     @NotBlank(message = "phone can't be empty")
     private String phoneNumber;

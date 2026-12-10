@@ -11,20 +11,21 @@ spring:
         format_sql: true
     database: postgresql
     database-platform: org.hibernate.dialect.PostgreSQLDialect
+  data:
+    web:
+      pageable:
+        max-page-size: 100
   datasource:
     url: ${DB_USER_URL:jdbc:postgresql://localhost:5432/users}
     username: ${DB_USER_USERNAME:postgres}
     password: ${DB_USER_PASSWORD:postgres}
   config:
     import: "optional:configserver:"
-  web:
-    error:
-      include-message: always
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
     consumer:
       group-id: DriverStatus
       auto-offset-reset: earliest
@@ -34,11 +35,15 @@ spring:
         spring.json.trusted.packages: "com.krekno.*"
         spring.json.value.default.type: com.krekno.userservice.dto.event.DriverStatusEvent
         spring.json.use.type.headers: false
+internal:
+  api-key: ${INTERNAL_API_KEY:change-me}
 rsa:
   private-key: ${RSA_PRIVATE_KEY:classpath:certs/private-key.pem}
   public-key: ${RSA_PUBLIC_KEY:classpath:certs/public-key.pem}
 server:
   port: 8000
+  error:
+    include-message: always
 eureka:
   client:
     service-url:

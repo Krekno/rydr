@@ -38,6 +38,7 @@ public class AdminInitializer implements CommandLineRunner {
         User admin = new User();
         admin.setFirstName("Admin");
         admin.setLastName("Adminoğlu");
+        admin.setCountryCode("+90");
         admin.setPhoneNumber("0070070707");
         admin.setEmail(adminEmail);
         admin.setPassword(passwordEncoder.encode(adminPassword));
