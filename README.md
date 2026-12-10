@@ -81,10 +81,12 @@ Set at minimum:
 
 ### 2. RSA keys
 
-The JWT private key is intentionally not committed.
+This is a development/demo project, so the local RSA key pair is committed.
 
-- Place `private-key.pem` in `user-service/src/main/resources/certs/`, or set `RSA_PRIVATE_KEY`.
-- Ensure every service has the matching `public-key.pem` in `src/main/resources/certs/`.
+- `user-service/src/main/resources/certs/private-key.pem`
+- matching `public-key.pem` files in the other services
+
+For a production deployment, replace both keys with your own pair and rotate the committed development key.
 
 ### 3. OSRM data
 

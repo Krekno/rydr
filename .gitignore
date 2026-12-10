@@ -42,6 +42,8 @@ out/
 *.key
 # Public verification keys are not secrets and are required for a clean clone to boot.
 !**/src/main/resources/certs/public-key.pem
+# Development-only signing key is committed so a clean clone can run locally.
+!user-service/src/main/resources/certs/private-key.pem
 secrets/
 credentials/
 
