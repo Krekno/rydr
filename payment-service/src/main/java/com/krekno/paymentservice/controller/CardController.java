@@ -41,6 +41,16 @@ public class CardController {
         return ResponseEntity.ok(response);
     }
 
+    @PatchMapping("/{cardId}/default")
+    public ResponseEntity<CardResponse> setDefaultCard(
+            @PathVariable UUID cardId,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        return ResponseEntity.ok(
+                CardResponse.from(cardService.setDefaultCard(cardId, jwt))
+        );
+    }
+
     @DeleteMapping("/{cardId}")
     public ResponseEntity<Void> deleteCard(
             @PathVariable UUID cardId,

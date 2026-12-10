@@ -75,6 +75,26 @@ public class CardService {
     }
 
     @Transactional
+    public Card setDefaultCard(UUID cardId, Jwt jwt) {
+        UUID userId = getUserId(jwt);
+
+        Card selected = cardRepository.findById(cardId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "no card found"));
+
+        if (!selected.getUserId().equals(userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "userId doesn't match");
+        }
+
+        List<Card> cards = cardRepository.findAllByUserId(userId);
+        for (Card card : cards) {
+            card.setIsDefault(card.getId().equals(cardId));
+        }
+        cardRepository.saveAll(cards);
+
+        return selected;
+    }
+
+    @Transactional
     public void deleteCard(UUID cardId, Jwt jwt) {
         UUID userId = getUserId(jwt);
 

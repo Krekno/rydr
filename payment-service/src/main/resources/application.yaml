@@ -11,15 +11,16 @@ spring:
         format_sql: true
     database: postgresql
     database-platform: org.hibernate.dialect.PostgreSQLDialect
+  data:
+    web:
+      pageable:
+        max-page-size: 100
   datasource:
     url: ${DB_PAYMENT_URL:jdbc:postgresql://localhost:5432/payments}
     username: ${DB_PAYMENT_USERNAME:postgres}
     password: ${DB_PAYMENT_PASSWORD:postgres}
   config:
     import: "optional:configserver:"
-  web:
-    error:
-      include-message: always
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
     producer:
@@ -27,7 +28,8 @@ spring:
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
     consumer:
       group-id: payment-service
-      auto-offset-reset: earliest
+      # Do not replay the whole retention window on offset reset; that would re-charge old trips.
+      auto-offset-reset: latest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
       properties:
@@ -44,6 +46,8 @@ iyzico:
   base-url: https://sandbox-api.iyzipay.com
 server:
   port: 8005
+  error:
+    include-message: always
 eureka:
   client:
     service-url:

@@ -1,6 +1,5 @@
 package com.krekno.paymentservice.service;
 
-import com.iyzipay.Options;
 import com.krekno.paymentservice.entity.Buyer;
 import com.krekno.paymentservice.entity.Card;
 import com.krekno.paymentservice.entity.Payment;
@@ -10,101 +9,105 @@ import com.krekno.paymentservice.repository.CardRepository;
 import com.krekno.paymentservice.repository.PaymentRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class PaymentService {
+
+    private static final String PENDING = "PENDING";
+    private static final String SUCCESS = "SUCCESS";
+    private static final String FAILED = "FAILED";
+    private static final Duration PENDING_CLAIM_TIMEOUT = Duration.ofMinutes(2);
+
     private final BuyerRepository buyerRepository;
     private final CardRepository cardRepository;
     private final PaymentRepository paymentRepository;
-    private final Options iyzicoOptions;
-    private final EncryptionService encryptionService;
+    private final PaymentGateway paymentGateway;
 
-    @KafkaListener(
-            topics = "trip-completed",
-            groupId = "payment-trip-completed"
-    )
+    @KafkaListener(topics = "trip-completed", groupId = "payment-trip-completed")
     public Payment createPayment(TripCompletedEvent event) {
-
-        if (paymentRepository.existsByTripId(event.tripId())) {
-            log.warn("Trip {} is already paid for; ignoring duplicate event", event.tripId());
+        if (event == null || event.tripId() == null || event.userId() == null) {
+            log.warn("Ignoring invalid trip-completed event: {}", event);
             return null;
         }
 
+        Optional<Payment> existing = paymentRepository.findByTripId(event.tripId());
+        if (existing.isPresent()) {
+            Payment payment = existing.get();
+            if (isSuccess(payment)) {
+                log.info("Trip {} is already paid for; ignoring duplicate event", event.tripId());
+                return payment;
+            }
+            if (isPending(payment) && !isStale(payment)) {
+                log.info("Trip {} payment is already in progress; ignoring duplicate event", event.tripId());
+                return payment;
+            }
+        }
+
         Buyer buyer = buyerRepository.findByUserId(event.userId())
-                .orElseThrow(() -> new IllegalStateException("Buyer not found"));
-
+                .orElseThrow(() -> new IllegalStateException("Buyer not found for user " + event.userId()));
         Card card = cardRepository.findByUserIdAndIsDefaultTrue(event.userId())
-                .orElseThrow(() -> new IllegalStateException("Card not found"));
+                .orElseThrow(() -> new IllegalStateException("Default card not found for user " + event.userId()));
 
-        com.iyzipay.model.PaymentCard paymentCard = new com.iyzipay.model.PaymentCard();
-        paymentCard.setCardUserKey(encryptionService.decrypt(card.getCardUserKey()));
-        paymentCard.setCardToken(encryptionService.decrypt(card.getCardToken()));
+        Payment payment = existing.orElseGet(() -> Payment.builder()
+                .tripId(event.tripId())
+                .passengerId(event.userId())
+                .currency("TRY")
+                .build());
+        payment.setStatus(PENDING);
+        payment.setUpdatedAt(Instant.now());
+        payment.setErrorCode(null);
+        payment.setErrorMessage(null);
 
-        com.iyzipay.model.Address billingAddress = new com.iyzipay.model.Address();
-        billingAddress.setAddress(buyer.getRegistrationAddress());
-        billingAddress.setContactName(buyer.getName() + " " + buyer.getSurname());
-        billingAddress.setCity(buyer.getCity());
-        billingAddress.setCountry(buyer.getCountry());
-
-        com.iyzipay.model.Buyer iyzicoBuyer = new com.iyzipay.model.Buyer();
-        iyzicoBuyer.setId(buyer.getUserId().toString());
-        iyzicoBuyer.setName(buyer.getName());
-        iyzicoBuyer.setSurname(buyer.getSurname());
-        iyzicoBuyer.setIdentityNumber(encryptionService.decrypt(buyer.getIdentityNumber()));
-        iyzicoBuyer.setEmail(buyer.getEmail());
-        iyzicoBuyer.setGsmNumber(buyer.getGsmNumber());
-        iyzicoBuyer.setRegistrationAddress(buyer.getRegistrationAddress());
-        iyzicoBuyer.setCity(buyer.getCity());
-        iyzicoBuyer.setCountry(buyer.getCountry());
-
-        com.iyzipay.model.BasketItem basketItem = new com.iyzipay.model.BasketItem();
-        basketItem.setId(event.tripId().toString());
-        basketItem.setPrice(event.price());
-        basketItem.setName("ride");
-        basketItem.setCategory1("ride");
-        basketItem.setItemType("VIRTUAL");
-
-        List<com.iyzipay.model.BasketItem> items = List.of(basketItem);
-
-        com.iyzipay.request.CreatePaymentRequest createPaymentRequest = new com.iyzipay.request.CreatePaymentRequest();
-
-        createPaymentRequest.setPrice(event.price());
-        createPaymentRequest.setPaidPrice(event.price());
-        createPaymentRequest.setPaymentCard(paymentCard);
-        createPaymentRequest.setBuyer(iyzicoBuyer);
-        createPaymentRequest.setBillingAddress(billingAddress);
-        createPaymentRequest.setBasketItems(items);
-
-        com.iyzipay.model.Payment iyzicoPayment = com.iyzipay.model.Payment.create(createPaymentRequest, iyzicoOptions);
-
-        if (iyzicoPayment == null) {
-            throw new IllegalStateException("Empty response from iyzico");
+        try {
+            payment = paymentRepository.saveAndFlush(payment);
+        } catch (DataIntegrityViolationException ex) {
+            // Another instance claimed the same trip first; never charge a second time.
+            log.warn("Payment claim conflict for trip {}; returning the existing claim", event.tripId());
+            return paymentRepository.findByTripId(event.tripId()).orElse(null);
         }
 
-        Payment payment = new Payment();
-        payment.setTripId(event.tripId());
-        payment.setPassengerId(event.userId());
+        PaymentGateway.PaymentResult result = paymentGateway.charge(event, buyer, card);
+        payment.setConversationId(result.conversationId() != null
+                ? result.conversationId()
+                : event.tripId().toString());
+        payment.setIyzicoPaymentId(result.paymentId());
 
-        if ("success".equals(iyzicoPayment.getStatus())) {
-            payment.setIyzicoPaymentId(iyzicoPayment.getPaymentId());
-            payment.setConversationId(iyzicoPayment.getConversationId());
-            payment.setAmount(iyzicoPayment.getPaidPrice());
-            payment.setCurrency(iyzicoPayment.getCurrency());
-            payment.setStatus(iyzicoPayment.getStatus());
-            return paymentRepository.save(payment);
+        if (result.success()) {
+            payment.setStatus(SUCCESS);
+            payment.setAmount(result.paidPrice() != null ? result.paidPrice() : event.price());
+            payment.setCurrency(result.currency() != null ? result.currency() : payment.getCurrency());
+            payment.setErrorCode(null);
+            payment.setErrorMessage(null);
         } else {
-            payment.setIyzicoPaymentId(iyzicoPayment.getPaymentId());
-            payment.setConversationId(iyzicoPayment.getConversationId());
-            payment.setStatus(iyzicoPayment.getStatus() != null ? iyzicoPayment.getStatus() : "failure");
-            payment.setErrorCode(iyzicoPayment.getErrorCode());
-            payment.setErrorMessage(iyzicoPayment.getErrorMessage());
-            return paymentRepository.save(payment);
+            payment.setStatus(FAILED);
+            payment.setAmount(payment.getAmount() != null ? payment.getAmount() : event.price());
+            payment.setErrorCode(result.errorCode());
+            payment.setErrorMessage(result.errorMessage());
+            log.warn("Payment failed for trip {}: {} {}", event.tripId(), result.errorCode(), result.errorMessage());
         }
+
+        return paymentRepository.save(payment);
+    }
+
+    private static boolean isSuccess(Payment payment) {
+        return payment.getStatus() != null && SUCCESS.equalsIgnoreCase(payment.getStatus());
+    }
+
+    private static boolean isPending(Payment payment) {
+        return payment.getStatus() != null && PENDING.equalsIgnoreCase(payment.getStatus());
+    }
+
+    private static boolean isStale(Payment payment) {
+        return payment.getUpdatedAt() == null
+                || payment.getUpdatedAt().isBefore(Instant.now().minus(PENDING_CLAIM_TIMEOUT));
     }
 }
