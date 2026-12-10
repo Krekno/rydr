@@ -9,7 +9,8 @@ import java.util.List;
 
 @FeignClient(
         name = "location-client",
-        url = "${gateway.url:http://localhost:8080}"
+        url = "${gateway.url:http://localhost:8080}",
+        configuration = com.krekno.matchingservice.config.FeignConfig.class
 )
 public interface LocationClient {
 

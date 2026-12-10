@@ -4,10 +4,10 @@ package com.krekno.matchingservice.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.krekno.matchingservice.client.LocationClient;
-import com.krekno.matchingservice.dto.AssignDriverRequest;
 import com.krekno.matchingservice.dto.NearbyDriverResponse;
 import com.krekno.matchingservice.dto.OsrmResponse;
 import com.krekno.matchingservice.dto.event.TripCreatedEvent;
+import com.krekno.matchingservice.dto.event.TripCandidatesEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -17,6 +17,9 @@ import org.springframework.stereotype.Service;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 @Service
 @RequiredArgsConstructor
@@ -45,7 +48,7 @@ public class MatchingService {
 
         if (nearbyDrivers == null || nearbyDrivers.isEmpty()) {
             log.warn("No nearby drivers found for trip {}", event.tripId());
-            publishUnmatched(event);
+            publishCandidates(event, List.of());
             return;
         }
 
@@ -86,50 +89,35 @@ public class MatchingService {
 
         if (fastest == null) {
             log.warn("No valid routes found for trip {}", event.tripId());
-            publishUnmatched(event);
+            publishCandidates(event, List.of());
             return;
         }
 
-        AssignDriverRequest request = new AssignDriverRequest(
-                event.tripId(),
-                fastest.driver().driverId(),
-                fastest.route().duration()
-        );
+        List<TripCandidatesEvent.Candidate> rankedCandidates = candidates.stream()
+                .sorted(Comparator.comparingDouble(candidate -> candidate.route().duration()))
+                .map(candidate -> new TripCandidatesEvent.Candidate(
+                        candidate.driver().driverId(), candidate.route().duration()))
+                .toList();
 
-        try {
-            String payload = objectMapper.writeValueAsString(request);
-
-            kafkaTemplate.send(
-                    "driver-match",
-                    event.eventId() != null ? event.eventId().toString() : event.tripId().toString(),
-                    payload
-            ).whenComplete((res, ex) -> {
-                if (ex != null) {
-                    log.error("Failed to publish driver assignment for trip {}", event.tripId(), ex);
-                }
-            });
-
-            log.info(
-                    "Driver {} selected for trip {} with ETA {} seconds",
-                    fastest.driver().driverId(),
-                    event.tripId(),
-                    fastest.route().duration()
-            );
-
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException(
-                    "Failed to serialize driver assignment",
-                    e
-            );
-        }
+        publishCandidates(event, rankedCandidates);
+        log.info("Published {} ranked candidates for trip {} (fastest ETA {} seconds)",
+                rankedCandidates.size(), event.tripId(), fastest.route().duration());
     }
 
-    private void publishUnmatched(TripCreatedEvent event) {
+    private void publishCandidates(TripCreatedEvent event, List<TripCandidatesEvent.Candidate> candidates) {
         try {
-            kafkaTemplate.send("trip-unmatched", event.tripId().toString(),
-                    objectMapper.writeValueAsString(event.tripId()));
+            String payload = objectMapper.writeValueAsString(new TripCandidatesEvent(event.tripId(), candidates));
+            // Wait for the broker acknowledgement so a failed publish is retried by the Kafka
+            // listener instead of being silently dropped (which would leave the trip unmatched).
+            kafkaTemplate.send("driver-candidates", event.tripId().toString(), payload)
+                    .get(10, TimeUnit.SECONDS);
         } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Failed to serialize unmatched trip", e);
+            throw new IllegalStateException("Failed to serialize candidate list", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while publishing candidates for trip " + event.tripId(), e);
+        } catch (ExecutionException | TimeoutException e) {
+            throw new IllegalStateException("Failed to publish candidates for trip " + event.tripId(), e);
         }
     }
 }

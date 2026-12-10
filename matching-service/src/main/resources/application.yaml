@@ -29,3 +29,6 @@ eureka:
     prefer-ip-address: true
 gateway:
   url: ${GATEWAY_URL:http://localhost:8080}
+internal:
+  # Local default; must match location-service. Override with INTERNAL_API_KEY in real environments.
+  api-key: ${INTERNAL_API_KEY:change-me}
