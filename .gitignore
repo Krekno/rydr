@@ -23,6 +23,7 @@ Desktop.ini
 # ==============================
 *.class
 *.jar
+!/gradle/wrapper/gradle-wrapper.jar
 *.war
 *.ear
 target/
@@ -39,6 +40,8 @@ out/
 !.env.sample
 *.pem
 *.key
+# Public verification keys are not secrets and are required for a clean clone to boot.
+!**/src/main/resources/certs/public-key.pem
 secrets/
 credentials/
 

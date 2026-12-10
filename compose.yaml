@@ -44,7 +44,8 @@ services:
     container_name: rydr-kafka
     profiles: ["infra"]
     ports:
-      - "9092:9092"
+      # Only the external listener is published. Containers use kafka:9092 internally;
+      # host clients use localhost:29092. Publishing 9092 causes host port conflicts.
       - "29092:29092"
     environment:
       KAFKA_NODE_ID: 1
@@ -153,9 +154,13 @@ services:
       DB_USER_URL: jdbc:postgresql://postgres:5432/users
       DB_USER_USERNAME: ${POSTGRES_USER:-postgres}
       DB_USER_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-change-me}
       EUREKA_SERVER_URL: http://discovery:8761/eureka/
     depends_on:
       postgres:
+        condition: service_healthy
+      kafka:
         condition: service_healthy
       discovery:
         condition: service_started
@@ -173,6 +178,8 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-change-me}
+      TRIP_SERVICE_URL: http://trip-service:8002
       RSA_PUBLIC_KEY: file:/run/secrets/public-key.pem
       EUREKA_SERVER_URL: http://discovery:8761/eureka/
     volumes:
@@ -199,6 +206,8 @@ services:
       DB_TRIP_USERNAME: ${POSTGRES_USER:-postgres}
       DB_TRIP_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-change-me}
+      USER_SERVICE_URL: http://user-service:8000
       EUREKA_SERVER_URL: http://discovery:8761/eureka/
       OSRM_URL: http://osrm:5000
       RSA_PUBLIC_KEY: file:/run/secrets/public-key.pem
@@ -224,6 +233,7 @@ services:
       - "8004:8004"
     environment:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-change-me}
       EUREKA_SERVER_URL: http://discovery:8761/eureka/
       OSRM_URL: http://osrm:5000
       GATEWAY_URL: http://gateway:8080
@@ -249,6 +259,7 @@ services:
       DB_RATING_URL: jdbc:postgresql://postgres:5432/ratings
       DB_RATING_USERNAME: ${POSTGRES_USER:-postgres}
       DB_RATING_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      TRIP_URL: http://trip-service:8002
       EUREKA_SERVER_URL: http://discovery:8761/eureka/
     depends_on:
       postgres:
