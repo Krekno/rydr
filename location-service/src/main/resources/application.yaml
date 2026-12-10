@@ -13,11 +13,6 @@ spring:
 
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
-    producer:
-      key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
-      properties:
-        spring.json.add.type.headers: false
     consumer:
       group-id: location-service-driver-status-updater
       auto-offset-reset: earliest
@@ -40,10 +35,18 @@ eureka:
 rsa:
   public-key: classpath:certs/public-key.pem
 
+internal:
+  # Local default; override with INTERNAL_API_KEY in every real environment.
+  api-key: ${INTERNAL_API_KEY:change-me}
+
+trip-service:
+  url: ${TRIP_SERVICE_URL:http://localhost:8002}
+
 location:
   heartbeat-timeout-seconds: 60
   geo-key: "rydr:drivers:geo"
   meta-key: "rydr:drivers:meta"
+  status-key: "rydr:drivers:status"
 
 management:
   endpoints:

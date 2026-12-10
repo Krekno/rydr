@@ -16,8 +16,10 @@ public class RedisConfig {
         template.setConnectionFactory(connectionFactory);
 
         StringRedisSerializer stringSerializer = new StringRedisSerializer();
+        // Type information is required: LocationService relies on `instanceof DriverLocationDetails`
+        // when reading the metadata hash. Without default typing the value comes back as a Map.
         GenericJacksonJsonRedisSerializer jsonSerializer =
-                GenericJacksonJsonRedisSerializer.builder().build();
+                GenericJacksonJsonRedisSerializer.builder().enableUnsafeDefaultTyping().build();
 
         template.setKeySerializer(stringSerializer);
         template.setHashKeySerializer(stringSerializer);

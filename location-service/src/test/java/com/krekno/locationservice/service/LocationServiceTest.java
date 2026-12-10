@@ -1,11 +1,12 @@
 package com.krekno.locationservice.service;
 
-import com.krekno.locationservice.config.KafkaProducerConfig;
 import com.krekno.locationservice.dto.DriverLocationDetails;
 import com.krekno.locationservice.dto.DriverLocationEvent;
 import com.krekno.locationservice.dto.DriverLocationPingRequest;
 import com.krekno.locationservice.dto.NearbyDriverResponse;
 import com.krekno.locationservice.dto.event.DriverStatusEvent;
+import com.krekno.locationservice.dto.event.DriverOfferEvent;
+import com.krekno.locationservice.dto.event.TripNotificationEvent;
 import com.krekno.locationservice.dto.enums.DriverStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,7 +25,7 @@ import org.springframework.data.redis.core.GeoOperations;
 import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ZSetOperations;
-import org.springframework.kafka.core.KafkaTemplate;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -40,6 +41,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -47,12 +49,12 @@ class LocationServiceTest {
 
     private static final String GEO_KEY = "test:geo";
     private static final String META_KEY = "test:meta";
+    private static final String STATUS_KEY = "test:status";
     private static final long TIMEOUT_SECONDS = 45;
+    private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
 
     @Mock
     private RedisTemplate<String, Object> redisTemplate;
-    @Mock
-    private KafkaTemplate<String, Object> kafkaTemplate;
     @Mock
     private SimpMessagingTemplate messagingTemplate;
     @Mock
@@ -66,9 +68,10 @@ class LocationServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new LocationService(redisTemplate, kafkaTemplate, messagingTemplate);
+        service = new LocationService(redisTemplate, messagingTemplate, objectMapper);
         ReflectionTestUtils.setField(service, "geoKey", GEO_KEY);
         ReflectionTestUtils.setField(service, "metaKey", META_KEY);
+        ReflectionTestUtils.setField(service, "statusKey", STATUS_KEY);
         ReflectionTestUtils.setField(service, "heartbeatTimeoutSeconds", TIMEOUT_SECONDS);
 
         lenient().when(redisTemplate.opsForGeo()).thenReturn(geoOps);
@@ -120,8 +123,7 @@ class LocationServiceTest {
         assertEquals(tripId, stored.activeTripId());
 
         ArgumentCaptor<Object> eventCaptor = ArgumentCaptor.forClass(Object.class);
-        verify(kafkaTemplate).send(eq(KafkaProducerConfig.DRIVER_LOCATION_TOPIC), eq(driverId.toString()), eventCaptor.capture());
-        verify(messagingTemplate).convertAndSend(eq("/topic/drivers/" + driverId), eq(eventCaptor.getValue()));
+        verify(messagingTemplate).convertAndSend(eq("/topic/drivers/" + driverId), eventCaptor.capture());
         verify(messagingTemplate).convertAndSend(eq("/topic/trips/" + tripId + "/driver-location"), eq(eventCaptor.getValue()));
         DriverLocationEvent event = (DriverLocationEvent) eventCaptor.getValue();
         assertEquals(driverId, event.driverId());
@@ -153,8 +155,7 @@ class LocationServiceTest {
         assertNull(stored.activeTripId());
 
         ArgumentCaptor<Object> eventCaptor = ArgumentCaptor.forClass(Object.class);
-        verify(kafkaTemplate).send(eq(KafkaProducerConfig.DRIVER_LOCATION_TOPIC), eq(driverId.toString()), eventCaptor.capture());
-        verify(messagingTemplate).convertAndSend(eq("/topic/drivers/" + driverId), eq(eventCaptor.getValue()));
+        verify(messagingTemplate).convertAndSend(eq("/topic/drivers/" + driverId), eventCaptor.capture());
         verify(messagingTemplate, never()).convertAndSend(org.mockito.ArgumentMatchers.startsWith("/topic/trips/"), any(Object.class));
         DriverLocationEvent event = (DriverLocationEvent) eventCaptor.getValue();
         assertEquals(0.0f, event.bearing());
@@ -212,6 +213,8 @@ class LocationServiceTest {
                 .thenReturn(new GeoResults<>(List.of(geoResult(idle, 0.5), geoResult(busy, 1.5))));
         when(hashOps.get(META_KEY, idle.toString())).thenReturn(details(idle, null));
         when(hashOps.get(META_KEY, busy.toString())).thenReturn(details(busy, UUID.randomUUID()));
+        when(hashOps.get(STATUS_KEY, idle.toString())).thenReturn(DriverStatus.AVAILABLE.name());
+        when(hashOps.get(STATUS_KEY, busy.toString())).thenReturn(DriverStatus.AVAILABLE.name());
 
         List<NearbyDriverResponse> result = service.getNearbyDrivers(41.0, 29.0, 5.0, 10);
 
@@ -235,6 +238,8 @@ class LocationServiceTest {
                 .thenReturn(new GeoResults<>(List.of(geoResult(near, 0.2), geoResult(far, 2.0))));
         when(hashOps.get(META_KEY, near.toString())).thenReturn(details(near, null));
         when(hashOps.get(META_KEY, far.toString())).thenReturn(details(far, null));
+        when(hashOps.get(STATUS_KEY, near.toString())).thenReturn(DriverStatus.AVAILABLE.name());
+        when(hashOps.get(STATUS_KEY, far.toString())).thenReturn(DriverStatus.AVAILABLE.name());
 
         List<NearbyDriverResponse> result = service.getNearbyDrivers(41.0, 29.0, 5.0, 10);
 
@@ -269,6 +274,27 @@ class LocationServiceTest {
         verify(zSetOps).remove(GEO_KEY, stale.toString());
     }
 
+    @Test
+    void getNearbyDrivers_skipsDriversWhoseStatusIsNotAvailable() {
+        UUID onTrip = UUID.randomUUID();
+        UUID missingStatus = UUID.randomUUID();
+        UUID offline = UUID.randomUUID();
+        when(geoOps.radius(eq(GEO_KEY), any(Circle.class), any(RedisGeoCommands.GeoRadiusCommandArgs.class)))
+                .thenReturn(new GeoResults<>(List.of(
+                        geoResult(onTrip, 0.4), geoResult(missingStatus, 0.8), geoResult(offline, 1.2))));
+        when(hashOps.get(META_KEY, onTrip.toString())).thenReturn(details(onTrip, null));
+        when(hashOps.get(META_KEY, missingStatus.toString())).thenReturn(details(missingStatus, null));
+        when(hashOps.get(META_KEY, offline.toString())).thenReturn(details(offline, null));
+        when(hashOps.get(STATUS_KEY, onTrip.toString())).thenReturn(DriverStatus.ON_TRIP.name());
+        when(hashOps.get(STATUS_KEY, offline.toString())).thenReturn(DriverStatus.OFFLINE.name());
+        when(hashOps.get(STATUS_KEY, missingStatus.toString())).thenReturn(null);
+
+        List<NearbyDriverResponse> result = service.getNearbyDrivers(41.0, 29.0, 5.0, 10);
+
+        assertTrue(result.isEmpty());
+        verify(zSetOps, never()).remove(any(), any());
+    }
+
     // ---------- getDriverLocation ----------
 
     @Test
@@ -300,7 +326,7 @@ class LocationServiceTest {
         assertEquals(0.0f, fallback.bearing());
         assertEquals(0.0, fallback.speed());
         assertNull(fallback.activeTripId());
-        assertNotNull(fallback.lastSeen());
+        assertNull(fallback.lastSeen());
     }
 
     @Test
@@ -353,10 +379,11 @@ class LocationServiceTest {
 
         verify(zSetOps).remove(GEO_KEY, driverId.toString());
         verify(hashOps).delete(META_KEY, driverId.toString());
+        verify(hashOps).delete(STATUS_KEY, driverId.toString());
     }
 
     @Test
-    void setDriverActiveTrip_whenMetadataMissing_ignoresEventWithoutThrowing() {
+    void setDriverActiveTrip_whenMetadataMissing_stillPersistsStatus() {
         UUID driverId = UUID.randomUUID();
         DriverStatusEvent event = new DriverStatusEvent(UUID.randomUUID(), driverId,
                 UUID.randomUUID(), DriverStatus.ON_TRIP);
@@ -364,7 +391,31 @@ class LocationServiceTest {
 
         assertDoesNotThrow(() -> service.setDriverActiveTrip(event));
 
+        verify(hashOps).put(STATUS_KEY, driverId.toString(), DriverStatus.ON_TRIP.name());
         verify(hashOps, never()).put(eq(META_KEY), eq(driverId.toString()), any());
+    }
+
+    @Test
+    void setDriverActiveTrip_withOfflineStatus_evictsGeoMetaAndStatus() {
+        UUID driverId = UUID.randomUUID();
+        DriverStatusEvent event = new DriverStatusEvent(UUID.randomUUID(), driverId,
+                UUID.randomUUID(), DriverStatus.OFFLINE);
+
+        service.setDriverActiveTrip(event);
+
+        verify(zSetOps).remove(GEO_KEY, driverId.toString());
+        verify(hashOps).delete(META_KEY, driverId.toString());
+        verify(hashOps).delete(STATUS_KEY, driverId.toString());
+        verify(hashOps, never()).put(any(), any(), any());
+    }
+
+    @Test
+    void setDriverActiveTrip_ignoresInvalidEvent() {
+        service.setDriverActiveTrip(null);
+        service.setDriverActiveTrip(new DriverStatusEvent(UUID.randomUUID(), null, null, DriverStatus.AVAILABLE));
+        service.setDriverActiveTrip(new DriverStatusEvent(UUID.randomUUID(), UUID.randomUUID(), null, null));
+
+        verifyNoInteractions(hashOps, zSetOps, geoOps);
     }
 
     @Test
@@ -378,6 +429,7 @@ class LocationServiceTest {
 
         service.setDriverActiveTrip(event);
 
+        verify(hashOps).put(STATUS_KEY, driverId.toString(), DriverStatus.ON_TRIP.name());
         ArgumentCaptor<Object> updatedCaptor = ArgumentCaptor.forClass(Object.class);
         verify(hashOps).put(eq(META_KEY), eq(driverId.toString()), updatedCaptor.capture());
         verify(hashOps).expire(eq(META_KEY), eq(Duration.ofSeconds(TIMEOUT_SECONDS)), eq(List.of(driverId.toString())));
@@ -386,5 +438,136 @@ class LocationServiceTest {
         assertEquals(existing.latitude(), updated.latitude());
         assertEquals(existing.longitude(), updated.longitude());
         assertEquals(existing.lastSeen(), updated.lastSeen());
+    }
+
+    @Test
+    void setDriverActiveTrip_withAvailableStatus_clearsActiveTrip() {
+        UUID driverId = UUID.randomUUID();
+        DriverLocationDetails existing = details(driverId, UUID.randomUUID());
+        DriverStatusEvent event = new DriverStatusEvent(UUID.randomUUID(), driverId,
+                null, DriverStatus.AVAILABLE);
+        when(hashOps.get(META_KEY, driverId.toString())).thenReturn(existing);
+
+        service.setDriverActiveTrip(event);
+
+        verify(hashOps).put(STATUS_KEY, driverId.toString(), DriverStatus.AVAILABLE.name());
+        ArgumentCaptor<Object> updatedCaptor = ArgumentCaptor.forClass(Object.class);
+        verify(hashOps).put(eq(META_KEY), eq(driverId.toString()), updatedCaptor.capture());
+        DriverLocationDetails updated = (DriverLocationDetails) updatedCaptor.getValue();
+        assertNull(updated.activeTripId());
+        assertEquals(existing.latitude(), updated.latitude());
+    }
+
+    @Test
+    void notifyDriverOffer_sendsOfferToDriversPrivateUserQueue() throws Exception {
+        UUID driverId = UUID.randomUUID();
+        DriverOfferEvent event = new DriverOfferEvent(UUID.randomUUID(), UUID.randomUUID(), driverId,
+                125.0, Instant.parse("2026-12-03T10:00:20Z"));
+
+        service.notifyDriverOffer(objectMapper.writeValueAsString(event));
+
+        verify(messagingTemplate).convertAndSendToUser(driverId.toString(), "/queue/offers", event);
+    }
+
+    @Test
+    void notifyDriverOffer_ignoresMalformedPayload() {
+        assertDoesNotThrow(() -> service.notifyDriverOffer("not-json"));
+
+        verifyNoInteractions(messagingTemplate);
+    }
+
+    @Test
+    void notifyDriverOffer_ignoresEventWithoutDriverOrOffer() throws Exception {
+        Instant expiresAt = Instant.parse("2026-12-03T10:00:20Z");
+        String missingDriver = objectMapper.writeValueAsString(
+                new DriverOfferEvent(UUID.randomUUID(), UUID.randomUUID(), null, 10.0, expiresAt));
+        String missingOffer = objectMapper.writeValueAsString(
+                new DriverOfferEvent(null, UUID.randomUUID(), UUID.randomUUID(), 10.0, expiresAt));
+
+        service.notifyDriverOffer(missingDriver);
+        service.notifyDriverOffer(missingOffer);
+
+        verifyNoInteractions(messagingTemplate);
+    }
+
+    // ---------- availability seeding ----------
+
+    @Test
+    void updateDriverLocation_seedsAvailableWhenStatusIsMissing() {
+        UUID driverId = UUID.randomUUID();
+        DriverLocationPingRequest request = DriverLocationPingRequest.builder()
+                .driverId(driverId).latitude(41.0).longitude(29.0).build();
+
+        service.updateDriverLocation(request);
+
+        verify(hashOps).put(STATUS_KEY, driverId.toString(), DriverStatus.AVAILABLE.name());
+        verify(hashOps).expire(STATUS_KEY, Duration.ofSeconds(TIMEOUT_SECONDS), List.of(driverId.toString()));
+    }
+
+    @Test
+    void updateDriverLocation_doesNotOverwriteExistingStatus() {
+        UUID driverId = UUID.randomUUID();
+        DriverLocationPingRequest request = DriverLocationPingRequest.builder()
+                .driverId(driverId).latitude(41.0).longitude(29.0).build();
+        when(hashOps.get(STATUS_KEY, driverId.toString())).thenReturn(DriverStatus.ON_TRIP.name());
+
+        service.updateDriverLocation(request);
+
+        verify(hashOps, never()).put(STATUS_KEY, driverId.toString(), DriverStatus.AVAILABLE.name());
+        verify(hashOps).expire(STATUS_KEY, Duration.ofSeconds(TIMEOUT_SECONDS), List.of(driverId.toString()));
+    }
+
+    @Test
+    void updateDriverLocation_doesNotSeedAvailabilityWhileOnTrip() {
+        UUID driverId = UUID.randomUUID();
+        DriverLocationPingRequest request = DriverLocationPingRequest.builder()
+                .driverId(driverId).latitude(41.0).longitude(29.0)
+                .activeTripId(UUID.randomUUID()).build();
+
+        service.updateDriverLocation(request);
+
+        verify(hashOps, never()).put(STATUS_KEY, driverId.toString(), DriverStatus.AVAILABLE.name());
+    }
+
+    @Test
+    void notifyTripUpdate_sendsToCustomersPrivateQueue() throws Exception {
+        UUID customerId = UUID.randomUUID();
+        TripNotificationEvent event = new TripNotificationEvent(UUID.randomUUID(), UUID.randomUUID(),
+                customerId, UUID.randomUUID(), "DRIVER_ASSIGNED", Instant.parse("2026-12-03T10:00:20Z"));
+
+        service.notifyTripUpdate(objectMapper.writeValueAsString(event));
+
+        verify(messagingTemplate).convertAndSendToUser(customerId.toString(), "/queue/trips", event);
+    }
+
+    @Test
+    void notifyTripUpdate_ignoresMalformedPayload() {
+        assertDoesNotThrow(() -> service.notifyTripUpdate("not-json"));
+
+        verifyNoInteractions(messagingTemplate);
+    }
+
+    @Test
+    void notifyTripUpdate_ignoresEventWithoutTripOrCustomer() throws Exception {
+        String missingCustomer = objectMapper.writeValueAsString(
+                new TripNotificationEvent(UUID.randomUUID(), UUID.randomUUID(), null, null, "STARTED", Instant.now()));
+        String missingTrip = objectMapper.writeValueAsString(
+                new TripNotificationEvent(UUID.randomUUID(), null, UUID.randomUUID(), null, "STARTED", Instant.now()));
+
+        service.notifyTripUpdate(missingCustomer);
+        service.notifyTripUpdate(missingTrip);
+
+        verifyNoInteractions(messagingTemplate);
+    }
+
+    @Test
+    void setDriverActiveTrip_refreshesStatusTtl() {
+        UUID driverId = UUID.randomUUID();
+        DriverStatusEvent event = new DriverStatusEvent(UUID.randomUUID(), driverId, null, DriverStatus.AVAILABLE);
+
+        service.setDriverActiveTrip(event);
+
+        verify(hashOps).put(STATUS_KEY, driverId.toString(), DriverStatus.AVAILABLE.name());
+        verify(hashOps).expire(STATUS_KEY, Duration.ofSeconds(TIMEOUT_SECONDS), List.of(driverId.toString()));
     }
 }

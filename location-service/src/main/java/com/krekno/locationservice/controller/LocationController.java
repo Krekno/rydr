@@ -23,7 +23,9 @@ public class LocationController {
 
     @PostMapping("/drivers/ping")
     public ResponseEntity<Void> pingLocation(@RequestBody @Valid DriverLocationPingRequest request, @AuthenticationPrincipal Jwt jwt) {
-        if (!request.driverId().toString().equals(jwt.getSubject())) return ResponseEntity.status(403).build();
+        if (jwt == null || !request.driverId().toString().equals(jwt.getSubject())) {
+            return ResponseEntity.status(403).build();
+        }
         locationService.updateDriverLocation(request);
         return ResponseEntity.noContent().build();
     }
@@ -46,9 +48,22 @@ public class LocationController {
     }
 
     @DeleteMapping("/drivers/{driverId}")
-    public ResponseEntity<Void> setDriverOffline(@PathVariable UUID driverId) {
+    public ResponseEntity<Void> setDriverOffline(@PathVariable UUID driverId,
+                                                 @AuthenticationPrincipal Jwt jwt) {
+        if (jwt == null) {
+            return ResponseEntity.status(403).build();
+        }
+        boolean self = driverId.toString().equals(jwt.getSubject());
+        if (!self && !hasRole(jwt, "ROLE_ADMIN")) {
+            return ResponseEntity.status(403).build();
+        }
         locationService.setDriverOffline(driverId);
         return ResponseEntity.noContent().build();
+    }
+
+    private static boolean hasRole(Jwt jwt, String role) {
+        String scopes = jwt.getClaimAsString("scope");
+        return scopes != null && List.of(scopes.split("\\s+")).contains(role);
     }
 }
 

@@ -426,9 +426,40 @@ class LocationControllerTest {
     void setDriverOffline_returns204AndDelegatesToService() throws Exception {
         UUID driverId = UUID.randomUUID();
 
-        mockMvc.perform(delete(BASE_URL + "/drivers/{driverId}", driverId))
+        mockMvc.perform(delete(BASE_URL + "/drivers/{driverId}", driverId)
+                        .principal(authentication(driverId)))
                 .andExpect(status().isNoContent())
                 .andExpect(content().string(""));
+
+        verify(locationService).setDriverOffline(driverId);
+    }
+
+    @Test
+    void setDriverOffline_rejectsAnotherDriver() throws Exception {
+        mockMvc.perform(delete(BASE_URL + "/drivers/{driverId}", UUID.randomUUID())
+                        .principal(authentication(UUID.randomUUID())))
+                .andExpect(status().isForbidden());
+
+        verify(locationService, never()).setDriverOffline(any());
+    }
+
+    @Test
+    void setDriverOffline_rejectsAnonymousCaller() throws Exception {
+        mockMvc.perform(delete(BASE_URL + "/drivers/{driverId}", UUID.randomUUID()))
+                .andExpect(status().isForbidden());
+
+        verify(locationService, never()).setDriverOffline(any());
+    }
+
+    @Test
+    void setDriverOffline_allowsAdminForAnyDriver() throws Exception {
+        UUID driverId = UUID.randomUUID();
+        Jwt jwt = Jwt.withTokenValue("test-token").header("alg", "RS256")
+                .subject(UUID.randomUUID().toString()).claim("scope", "ROLE_ADMIN").build();
+
+        mockMvc.perform(delete(BASE_URL + "/drivers/{driverId}", driverId)
+                        .principal(new JwtAuthenticationToken(jwt)))
+                .andExpect(status().isNoContent());
 
         verify(locationService).setDriverOffline(driverId);
     }
