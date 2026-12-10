@@ -23,4 +23,6 @@ public interface RatingRepository extends JpaRepository<Rating, UUID> {
             WHERE r.driverId = :driverId
             """)
     Double getMeanScore(@Param("driverId") UUID driverId);
+
+    long countByDriverId(UUID driverId);
 }

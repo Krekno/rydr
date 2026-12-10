@@ -1,6 +1,13 @@
 spring:
   application:
     name: rating-service
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.add.type.headers: false
   jpa:
     hibernate:
       ddl-auto: update
@@ -17,13 +24,14 @@ spring:
     password: ${DB_RATING_PASSWORD:postgres}
   config:
     import: "optional:configserver:"
-  web:
-    error:
-      include-message: always
 rsa:
   public-key: classpath:certs/public-key.pem
+trip:
+  url: ${TRIP_URL:http://localhost:8002}
 server:
   port: 8001
+  error:
+    include-message: always
 eureka:
   client:
     service-url:
