@@ -16,4 +16,11 @@ public interface OsrmClient {
             @PathVariable String coordinates,
             @RequestParam(defaultValue = "false") boolean overview
     );
+
+    @GetMapping("/route/v1/driving/{coordinates}")
+    OsrmResponse getRouteWithGeometry(
+            @PathVariable String coordinates,
+            @RequestParam(defaultValue = "full") String overview,
+            @RequestParam(name = "geometries", defaultValue = "geojson") String geometries
+    );
 }

@@ -1,19 +1,23 @@
 
 package com.krekno.tripservice.service;
 
+import com.krekno.tripservice.client.UserClient;
 import com.krekno.tripservice.dto.*;
 import com.krekno.tripservice.dto.event.DriverStatusEvent;
 import com.krekno.tripservice.dto.event.TripCompletedEvent;
 import com.krekno.tripservice.dto.event.TripCreatedEvent;
 import com.krekno.tripservice.entity.Trip;
+import feign.FeignException;
 import com.krekno.tripservice.entity.enums.DriverStatus;
 import com.krekno.tripservice.entity.enums.TripStatus;
+import com.krekno.tripservice.repository.TripCandidateRepository;
 import com.krekno.tripservice.repository.TripRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
-import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -21,7 +25,10 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Slf4j
@@ -30,14 +37,25 @@ import java.util.UUID;
 public class TripService {
 
     private final TripRepository tripRepository;
+    private final TripCandidateRepository candidateRepository;
     private final FareCalculator fareCalculator;
     private final OsrmService osrmService;
     private final OutboxService outboxService;
+    private final DriverOfferService driverOfferService;
+    private final TripNotificationPublisher tripNotificationPublisher;
+    private final UserClient userClient;
+
+    @Value("${matching.rematch-max-attempts:3}")
+    private int rematchMaxAttempts;
+
+    @Value("${internal.api-key:change-me}")
+    private String internalApiKey;
 
     @Transactional
     public Trip createTrip(CreateTripRequest request, Jwt jwt) {
         String scope = jwt.getClaimAsString("scope");
-        if (!hasRole(scope, "ROLE_USER")) {
+        // A driver is also a person and must still be able to book a ride as a customer.
+        if (!hasRole(scope, "ROLE_USER") && !hasRole(scope, "ROLE_DRIVER")) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only users can request a trip");
         }
 
@@ -85,6 +103,153 @@ public class TripService {
         return trip;
     }
 
+    public TripEstimateResponse estimate(CreateTripRequest request, Jwt jwt) {
+        String scope = jwt.getClaimAsString("scope");
+        if (!hasRole(scope, "ROLE_USER") && !hasRole(scope, "ROLE_DRIVER")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only users can request a trip");
+        }
+
+        OsrmResponse.Route route = osrmService.calculateRoute(
+                request.pickupLatitude(),
+                request.pickupLongitude(),
+                request.destinationLatitude(),
+                request.destinationLongitude()
+        );
+
+        return new TripEstimateResponse(
+                route.distance(),
+                route.duration(),
+                fareCalculator.calculate(route.distance(), route.duration()),
+                "TRY"
+        );
+    }
+
+    public TripRouteResponse calculateRoute(CreateTripRequest request, Jwt jwt) {
+        String scope = jwt.getClaimAsString("scope");
+        if (!hasRole(scope, "ROLE_USER") && !hasRole(scope, "ROLE_DRIVER")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only users can calculate a route");
+        }
+
+        try {
+            OsrmResponse.Route route = osrmService.calculateRouteWithGeometry(
+                    request.pickupLatitude(),
+                    request.pickupLongitude(),
+                    request.destinationLatitude(),
+                    request.destinationLongitude()
+            );
+
+            return new TripRouteResponse(route.distance(), route.duration(), route.geometry());
+        } catch (FeignException | IllegalStateException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Unable to calculate route");
+        }
+    }
+
+    public RiderSummary getRiderSummary(UUID tripId, Jwt jwt) {
+        UUID userId = getUserId(jwt);
+        String scope = jwt.getClaimAsString("scope");
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Trip not found"));
+
+        if (!hasRole(scope, "ROLE_DRIVER") || !userId.equals(trip.getDriverId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the assigned driver can view the rider");
+        }
+
+        try {
+            UserSummary user = userClient.getUser(trip.getCustomerId(), internalApiKey);
+            if (user == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Unable to load rider profile");
+            }
+            return new RiderSummary(user.id(), user.firstName(), user.lastName(),
+                    user.countryCode(), user.phoneNumber());
+        } catch (FeignException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Unable to load rider profile");
+        }
+    }
+
+    public TripResponse getActiveTrip(Jwt jwt) {
+        UUID userId = getUserId(jwt);
+        String scope = jwt.getClaimAsString("scope");
+
+        Set<TripStatus> customerStatuses = Set.of(
+                TripStatus.REQUESTED,
+                TripStatus.DRIVER_ASSIGNED,
+                TripStatus.DRIVER_ARRIVED,
+                TripStatus.IN_PROGRESS
+        );
+        Set<TripStatus> driverStatuses = Set.of(
+                TripStatus.DRIVER_ASSIGNED,
+                TripStatus.DRIVER_ARRIVED,
+                TripStatus.IN_PROGRESS
+        );
+
+        Optional<Trip> active;
+        if (hasRole(scope, "ROLE_DRIVER")) {
+            active = tripRepository.findFirstByDriverIdAndStatusInOrderByCreatedAtDesc(userId, driverStatuses);
+            if (active.isEmpty()) {
+                active = tripRepository.findFirstByCustomerIdAndStatusInOrderByCreatedAtDesc(userId, customerStatuses);
+            }
+        } else {
+            active = tripRepository.findFirstByCustomerIdAndStatusInOrderByCreatedAtDesc(userId, customerStatuses);
+        }
+
+        return active.map(TripResponse::from)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No active trip"));
+    }
+
+    public PageResponse<TripResponse> getCustomerHistory(Jwt jwt, Pageable pageable) {
+        String scope = jwt.getClaimAsString("scope");
+        if (!hasRole(scope, "ROLE_USER") && !hasRole(scope, "ROLE_DRIVER")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only users can view their trip history");
+        }
+
+        return PageResponse.from(tripRepository
+                .findByCustomerIdOrderByCreatedAtDesc(getUserId(jwt), pageable)
+                .map(TripResponse::from));
+    }
+
+    public PageResponse<TripResponse> getDriverHistory(Jwt jwt, Pageable pageable) {
+        if (!hasRole(jwt.getClaimAsString("scope"), "ROLE_DRIVER")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Driver role required");
+        }
+
+        return PageResponse.from(tripRepository
+                .findByDriverIdOrderByCreatedAtDesc(getUserId(jwt), pageable)
+                .map(TripResponse::from));
+    }
+
+    @Transactional
+    public void retryMatching(UUID tripId) {
+        Trip trip = tripRepository.findByIdForUpdate(tripId).orElse(null);
+        if (trip == null || trip.getStatus() != TripStatus.NO_DRIVER_AVAILABLE) {
+            return;
+        }
+        int attempts = trip.getRematchAttempts() == null ? 0 : trip.getRematchAttempts();
+        if (attempts >= rematchMaxAttempts) {
+            return;
+        }
+
+        candidateRepository.deleteByTripId(tripId);
+        trip.setCandidateIndex(0);
+        trip.setRematchAttempts(attempts + 1);
+        trip.setLastRematchAt(Instant.now());
+        trip.setStatus(TripStatus.REQUESTED);
+        tripRepository.save(trip);
+
+        outboxService.saveEvent(
+                trip.getId(),
+                "TripCreated",
+                "trip-created",
+                new TripCreatedEvent(
+                        UUID.randomUUID(),
+                        trip.getId(),
+                        trip.getCustomerId(),
+                        trip.getFare(),
+                        trip.getPickupLatitude(),
+                        trip.getPickupLongitude()
+                )
+        );
+    }
+
     public Trip getTrip(UUID tripId, Jwt jwt) {
         Trip trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Trip not found"));
@@ -95,59 +260,6 @@ public class TripService {
         }
 
         return trip;
-    }
-
-    @KafkaListener(topics = "driver-match", groupId = "DriverAssignment")
-    @Transactional
-    public void assignDriver(AssignDriverRequest request) {
-
-        if (request == null || request.driverId() == null || request.tripId() == null) {
-            log.warn("Ignoring invalid driver assignment: {}", request);
-            return;
-        }
-
-        Trip trip = tripRepository.findById(request.tripId())
-                .orElse(null);
-
-        if (trip == null) {
-            log.warn("Trip not found for driver assignment tripId={}", request.tripId());
-            return;
-        }
-
-        if (trip.getStatus() != TripStatus.REQUESTED) {
-            return;
-        }
-
-        trip.setDriverId(request.driverId());
-        trip.setStatus(TripStatus.DRIVER_ASSIGNED);
-
-        tripRepository.save(trip);
-
-        publishDriverStatus(
-                trip,
-                DriverStatus.ON_TRIP,
-                "DriverAssigned"
-        );
-    }
-
-    @KafkaListener(
-            topics = "trip-unmatched",
-            groupId = "trip-service-unmatched",
-            properties = {
-                    "value.deserializer=org.apache.kafka.common.serialization.StringDeserializer"
-            }
-    )
-    @Transactional
-    public void markTripUnmatched(TripCreatedEvent event) {
-        if (event.tripId() == null) {
-            log.warn("Ignoring empty trip-unmatched event");
-            return;
-        }
-        tripRepository.findById(event.tripId()).ifPresent(trip -> {
-            if (trip.getStatus() == TripStatus.REQUESTED) {
-                trip.setStatus(TripStatus.NO_DRIVER_AVAILABLE);
-            }
-        });
     }
 
     @Transactional
@@ -167,6 +279,7 @@ public class TripService {
         }
 
         trip.setStatus(TripStatus.DRIVER_ARRIVED);
+        tripNotificationPublisher.publish(trip, "DRIVER_ARRIVED");
 
         return trip;
     }
@@ -189,6 +302,7 @@ public class TripService {
 
         trip.setStatus(TripStatus.IN_PROGRESS);
         trip.setStartedAt(Instant.now());
+        tripNotificationPublisher.publish(trip, "STARTED");
 
         return trip;
     }
@@ -202,7 +316,8 @@ public class TripService {
         UUID userId = getUserId(jwt);
 
         String scope = jwt.getClaimAsString("scope");
-        boolean customer = userId.equals(trip.getCustomerId()) && hasRole(scope, "ROLE_USER");
+        boolean customer = userId.equals(trip.getCustomerId())
+                && (hasRole(scope, "ROLE_USER") || hasRole(scope, "ROLE_DRIVER"));
         boolean driver = userId.equals(trip.getDriverId()) && hasRole(scope, "ROLE_DRIVER");
         boolean authorized = customer || driver;
 
@@ -211,6 +326,7 @@ public class TripService {
         }
 
         if (trip.getStatus() != TripStatus.REQUESTED &&
+                trip.getStatus() != TripStatus.NO_DRIVER_AVAILABLE &&
                 trip.getStatus() != TripStatus.DRIVER_ASSIGNED &&
                 trip.getStatus() != TripStatus.DRIVER_ARRIVED &&
                 !(driver && trip.getStatus() == TripStatus.IN_PROGRESS)) {
@@ -219,14 +335,17 @@ public class TripService {
 
         trip.setStatus(TripStatus.CANCELLED);
         trip.setCancelledAt(Instant.now());
+        driverOfferService.cancelPendingForTrip(trip.getId());
 
         if (trip.getDriverId() != null) {
+            driverOfferService.releaseForTrip(trip.getId(), trip.getDriverId());
             publishDriverStatus(
                     trip,
                     DriverStatus.AVAILABLE,
                     "DriverStatusChanged"
             );
         }
+        tripNotificationPublisher.publish(trip, "CANCELLED");
 
         return trip;
     }
@@ -253,6 +372,7 @@ public class TripService {
 
         trip.setStatus(TripStatus.COMPLETED);
         trip.setCompletedAt(Instant.now());
+        driverOfferService.releaseForTrip(trip.getId(), trip.getDriverId());
 
         publishDriverStatus(
                 trip,
@@ -271,6 +391,7 @@ public class TripService {
                         trip.getFare()
                 )
         );
+        tripNotificationPublisher.publish(trip, "COMPLETED");
 
         return trip;
     }
@@ -294,8 +415,9 @@ public class TripService {
                 status
         );
 
+        UUID partitionKey = trip.getDriverId() != null ? trip.getDriverId() : trip.getId();
         outboxService.saveEvent(
-                trip.getId(),
+                partitionKey,
                 eventType,
                 "driver-status",
                 event

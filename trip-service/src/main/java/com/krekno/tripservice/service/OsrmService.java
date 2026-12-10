@@ -19,8 +19,23 @@ public class OsrmService {
             double destinationLat,
             double destinationLon
     ) {
+        String coordinates = coordinates(pickupLat, pickupLon, destinationLat, destinationLon);
+        return firstRoute(osrmClient.getRoute(coordinates, false));
+    }
 
-        String coordinates = String.format(
+    public OsrmResponse.Route calculateRouteWithGeometry(
+            double pickupLat,
+            double pickupLon,
+            double destinationLat,
+            double destinationLon
+    ) {
+        String coordinates = coordinates(pickupLat, pickupLon, destinationLat, destinationLon);
+        return firstRoute(osrmClient.getRouteWithGeometry(coordinates, "full", "geojson"));
+    }
+
+    private static String coordinates(double pickupLat, double pickupLon,
+                                      double destinationLat, double destinationLon) {
+        return String.format(
                 Locale.US,
                 "%f,%f;%f,%f",
                 pickupLon,
@@ -28,21 +43,15 @@ public class OsrmService {
                 destinationLon,
                 destinationLat
         );
+    }
 
-        OsrmResponse response = osrmClient.getRoute(
-                coordinates,
-                false
-        );
-
+    private static OsrmResponse.Route firstRoute(OsrmResponse response) {
         if (response == null ||
                 !"Ok".equals(response.code()) ||
                 response.routes() == null ||
                 response.routes().isEmpty()) {
-            throw new IllegalStateException(
-                    "Unable to calculate route"
-            );
+            throw new IllegalStateException("Unable to calculate route");
         }
-
         return response.routes().getFirst();
     }
 }

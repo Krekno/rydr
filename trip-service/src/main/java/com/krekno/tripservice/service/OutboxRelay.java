@@ -8,6 +8,8 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.util.concurrent.TimeUnit;
+
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -27,7 +29,7 @@ public class OutboxRelay {
                         event.getTopic(),
                         event.getAggregateId().toString(),
                         event.getPayload()
-                ).get();
+                ).get(10, TimeUnit.SECONDS);
 
                 event.setStatus("PUBLISHED");
                 event.setPublishedAt(java.time.LocalDateTime.now());

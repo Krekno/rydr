@@ -11,15 +11,20 @@ spring:
         format_sql: true
     database: postgresql
     database-platform: org.hibernate.dialect.PostgreSQLDialect
+  data:
+    web:
+      pageable:
+        max-page-size: 100
   datasource:
     url: ${DB_TRIP_URL:jdbc:postgresql://localhost:5432/trips}
     username: ${DB_TRIP_USERNAME:postgres}
     password: ${DB_TRIP_PASSWORD:postgres}
   config:
     import: "optional:configserver:"
-  web:
-    error:
-      include-message: always
+  task:
+    scheduling:
+      pool:
+        size: 2
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
     producer:
@@ -32,14 +37,26 @@ spring:
       value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
       properties:
         spring.json.trusted.packages: "com.krekno.*"
-        spring.json.value.default.type: com.krekno.tripservice.dto.AssignDriverRequest
+        spring.json.value.default.type: com.krekno.tripservice.dto.event.TripCandidatesEvent
         spring.json.use.type.headers: false
 rsa:
   public-key: classpath:certs/public-key.pem
 osrm:
   url: ${OSRM_URL:http://localhost:5000}
+user-service:
+  url: ${USER_SERVICE_URL:http://localhost:8000}
+internal:
+  api-key: ${INTERNAL_API_KEY:change-me}
+matching:
+  offer-timeout-seconds: ${MATCHING_OFFER_TIMEOUT_SECONDS:20}
+  offer-scan-delay-ms: ${MATCHING_OFFER_SCAN_DELAY_MS:1000}
+  rematch-delay-seconds: ${MATCHING_REMATCH_DELAY_SECONDS:30}
+  rematch-max-attempts: ${MATCHING_REMATCH_MAX_ATTEMPTS:3}
+  rematch-scan-delay-ms: ${MATCHING_REMATCH_SCAN_DELAY_MS:5000}
 server:
   port: 8002
+  error:
+    include-message: always
 eureka:
   client:
     service-url:

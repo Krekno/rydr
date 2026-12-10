@@ -30,6 +30,16 @@ public class Trip {
     @Column(name = "driver_id")
     private UUID driverId;
 
+    @Column(name = "candidate_index", nullable = false, columnDefinition = "integer not null default 0")
+    @Builder.Default
+    private Integer candidateIndex = 0;
+
+    @Column(name = "rematch_attempts", nullable = false, columnDefinition = "integer not null default 0")
+    @Builder.Default
+    private Integer rematchAttempts = 0;
+
+    private Instant lastRematchAt;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     @Builder.Default

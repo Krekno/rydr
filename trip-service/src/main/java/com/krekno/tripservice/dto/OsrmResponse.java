@@ -8,6 +8,17 @@ public record OsrmResponse(
 ) {
     public record Route(
             double distance,
-            double duration
-    ) {}
+            double duration,
+            Geometry geometry
+    ) {
+        public Route(double distance, double duration) {
+            this(distance, duration, null);
+        }
+    }
+
+    public record Geometry(
+            String type,
+            List<List<Double>> coordinates
+    ) {
+    }
 }
