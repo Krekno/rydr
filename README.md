@@ -81,7 +81,7 @@ Set at minimum:
 
 ### 2. RSA keys
 
-This is a development/demo project, so the local RSA key pair is committed.
+This is a development/demo project, so all PEM keys are tracked.
 
 - `user-service/src/main/resources/certs/private-key.pem`
 - matching `public-key.pem` files in the other services
