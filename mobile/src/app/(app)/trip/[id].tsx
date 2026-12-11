@@ -3,6 +3,8 @@ import { Card } from "@/components/ui/Card"
 import { ErrorState, LoadingState } from "@/components/ui/StateView"
 import { StatusPill } from "@/components/ui/StatusPill"
 import { useSession } from "@/contexts/SessionContext"
+import { DriverCard } from "@/features/driver/DriverCard"
+import { useDriver } from "@/features/driver/queries"
 import { useTripPayment } from "@/features/payment/queries"
 import {
 	useTripLocation,
@@ -72,6 +74,7 @@ export default function TripDetailScreen() {
 		driverProfile && user && trip && trip.driverId === user.id
 	)
 	const riderQuery = useRiderSummary(id, isDriverView)
+	const driverQuery = useDriver(isDriverView ? undefined : (trip?.driverId ?? undefined))
 	const paymentQuery = useTripPayment(
 		trip?.id,
 		Boolean(!isDriverView && trip?.status === "COMPLETED")
@@ -177,6 +180,29 @@ export default function TripDetailScreen() {
 					</View>
 
 					{actionError ? <Text style={styles.error}>{actionError}</Text> : null}
+
+					{!isDriverView && trip.driverId ? (
+						driverQuery.isLoading ? (
+							<Card>
+								<LoadingState message="Loading driver…" />
+							</Card>
+						) : driverQuery.isError ? (
+							<Card>
+								<Text style={styles.cardTitle}>Driver details</Text>
+								<Text style={styles.error}>
+									{errorMessage(driverQuery.error)}
+								</Text>
+								<Button
+									title="Retry"
+									variant="secondary"
+									onPress={() => driverQuery.refetch()}
+									loading={driverQuery.isRefetching}
+								/>
+							</Card>
+						) : driverQuery.data ? (
+							<DriverCard driver={driverQuery.data} />
+						) : null
+					) : null}
 
 					<Card>
 						<Text style={styles.cardLabel}>FARE</Text>

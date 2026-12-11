@@ -6,6 +6,11 @@ export async function getDriverProfile(): Promise<DriverProfile> {
 	return response.data
 }
 
+export async function getDriver(driverId: string): Promise<DriverProfile> {
+	const response = await api.get<DriverProfile>(`/api/drivers/${driverId}`)
+	return response.data
+}
+
 export async function applyAsDriver(): Promise<DriverProfile> {
 	const response = await api.post<DriverProfile>("/api/drivers/apply")
 	return response.data

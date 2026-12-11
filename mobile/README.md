@@ -15,6 +15,7 @@ Implemented:
   - active-trip guard
 - Trip matching and status:
   - STOMP trip notifications
+  - assigned driver card with rating, vehicle, phone, and call action
   - textual live tracking with driver distance
   - cancel, history, deep links
 - Driver flow:
@@ -114,7 +115,7 @@ src/
     trips/             APIs and React Query hooks
     location/          pings and current-location hook
     geocoding/         Nominatim client with throttle/cache
-    driver/            driver APIs, offer card, pinger
+    driver/            driver APIs, offer card, assigned-driver card, pinger
     payment/           buyer/cards/payments
     ratings/           rating APIs and hooks
   lib/                 API client, errors, config, query client, geo
