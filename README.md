@@ -1,6 +1,6 @@
-# Rydr
+# rydr
 
-Rydr is a location-based, real-time ride-hailing platform built with **Java 21**, **Spring Boot**, **Spring Cloud**, **Kafka**, and an **Expo / React Native** mobile app.
+rydr is a location-based, real-time ride-hailing platform built with **Java 21**, **Spring Boot**, **Spring Cloud**, **Kafka**, and an **Expo / React Native** mobile app.
 
 ## Current status
 

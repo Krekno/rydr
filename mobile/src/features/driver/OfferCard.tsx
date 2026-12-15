@@ -4,7 +4,7 @@ import { formatDuration } from "@/lib/geo"
 import { Ionicons } from "@expo/vector-icons"
 import { useEffect, useState } from "react"
 import { StyleSheet, Text, View } from "react-native"
-import { colors, spacing, typography } from "@/theme/tokens"
+import { colors, radius, spacing, typography } from "@/theme/tokens"
 import type { DriverOfferEvent } from "@/features/realtime/hooks"
 import { remainingSeconds } from "./time"
 
@@ -39,26 +39,30 @@ export function OfferCard({
 		return null
 	}
 
+	const urgent = seconds <= 5
+
 	return (
 		<Card>
 			<View style={styles.header}>
 				<View style={styles.icon}>
-					<Ionicons name="car-outline" size={22} color={colors.accent} />
+					<Ionicons name="car-outline" size={22} color={colors.text} />
 				</View>
 				<View style={styles.titleBlock}>
 					<Text style={styles.eyebrow}>NEW OFFER</Text>
 					<Text style={styles.title}>Trip request</Text>
 				</View>
-				<Text style={styles.countdown}>{seconds}s</Text>
+				<View style={[styles.countdown, urgent && styles.countdownUrgent]}>
+					<Text style={[styles.countdownText, urgent && styles.countdownTextUrgent]}>
+						{seconds}s
+					</Text>
+				</View>
 			</View>
 
 			<View style={styles.row}>
 				<Text style={styles.label}>Pickup ETA</Text>
 				<Text style={styles.value}>{formatDuration(offer.duration)}</Text>
 			</View>
-			<Text style={styles.hint}>
-				Expires in {seconds} seconds. Accepting reserves the trip for you.
-			</Text>
+			<Text style={styles.hint}>Accepting reserves this trip for you.</Text>
 
 			<View style={styles.actions}>
 				<Button
@@ -66,12 +70,14 @@ export function OfferCard({
 					variant="secondary"
 					onPress={onReject}
 					disabled={busy}
+					style={styles.action}
 				/>
 				<Button
 					title="Accept"
 					onPress={onAccept}
 					loading={busy}
 					disabled={busy}
+					style={styles.action}
 				/>
 			</View>
 		</Card>
@@ -88,7 +94,7 @@ const styles = StyleSheet.create({
 		width: 44,
 		height: 44,
 		borderRadius: 22,
-		backgroundColor: "#E8F2FE",
+		backgroundColor: colors.surfaceMuted,
 		alignItems: "center",
 		justifyContent: "center"
 	},
@@ -97,10 +103,10 @@ const styles = StyleSheet.create({
 		gap: spacing.xs
 	},
 	eyebrow: {
-		fontSize: typography.caption,
+		fontSize: 11,
 		fontWeight: "700",
-		letterSpacing: 1.5,
-		color: colors.accent
+		letterSpacing: 1.4,
+		color: colors.subtle
 	},
 	title: {
 		fontSize: typography.heading,
@@ -108,13 +114,28 @@ const styles = StyleSheet.create({
 		color: colors.text
 	},
 	countdown: {
-		fontSize: typography.heading,
+		minWidth: 48,
+		alignItems: "center",
+		paddingHorizontal: spacing.sm,
+		paddingVertical: spacing.xs,
+		borderRadius: radius.pill,
+		backgroundColor: colors.surfaceMuted
+	},
+	countdownUrgent: {
+		backgroundColor: "#FBEFEE"
+	},
+	countdownText: {
+		fontSize: typography.label,
 		fontWeight: "700",
+		color: colors.text
+	},
+	countdownTextUrgent: {
 		color: colors.danger
 	},
 	row: {
 		flexDirection: "row",
-		justifyContent: "space-between"
+		justifyContent: "space-between",
+		alignItems: "center"
 	},
 	label: {
 		fontSize: typography.label,
@@ -133,6 +154,9 @@ const styles = StyleSheet.create({
 	actions: {
 		flexDirection: "row",
 		gap: spacing.sm,
-		marginTop: spacing.sm
+		marginTop: spacing.xs
+	},
+	action: {
+		flex: 1
 	}
 })

@@ -1,6 +1,7 @@
 import { SessionProvider, useSession } from "@/contexts/SessionContext"
 import { RealtimeProvider } from "@/features/realtime/RealtimeProvider"
 import { queryClient } from "@/lib/queryClient"
+import { colors } from "@/theme/tokens"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { Stack } from "expo-router"
 import { ActivityIndicator, View } from "react-native"
@@ -10,14 +11,21 @@ function RootNavigator() {
 
 	if (isLoading) {
 		return (
-			<View style={{ flex: 1, justifyContent: "center" }}>
-				<ActivityIndicator />
+			<View
+				style={{
+					flex: 1,
+					alignItems: "center",
+					justifyContent: "center",
+					backgroundColor: colors.background
+				}}
+			>
+				<ActivityIndicator color={colors.text} />
 			</View>
 		)
 	}
 
 	return (
-		<Stack screenOptions={{ headerShown: false }}>
+		<Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
 			<Stack.Protected guard={!isAuthenticated}>
 				<Stack.Screen name="(auth)" />
 			</Stack.Protected>

@@ -1,4 +1,4 @@
-import { colors, radius, spacing, typography } from "@/theme/tokens"
+import { colors, spacing, typography } from "@/theme/tokens"
 import { Ionicons } from "@expo/vector-icons"
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native"
 import { Button } from "./Button"
@@ -6,7 +6,7 @@ import { Button } from "./Button"
 export function LoadingState({ message = "Loading…" }: { message?: string }) {
 	return (
 		<View style={styles.container}>
-			<ActivityIndicator />
+			<ActivityIndicator color={colors.text} />
 			<Text style={styles.body}>{message}</Text>
 		</View>
 	)
@@ -24,7 +24,9 @@ export function ErrorState({
 			<Ionicons name="alert-circle-outline" size={30} color={colors.danger} />
 			<Text style={styles.title}>Something went wrong</Text>
 			<Text style={styles.body}>{message}</Text>
-			{onRetry ? <Button title="Try again" onPress={onRetry} variant="secondary" /> : null}
+			{onRetry ? (
+				<Button title="Try again" onPress={onRetry} variant="secondary" size="sm" />
+			) : null}
 		</View>
 	)
 }
@@ -66,8 +68,5 @@ const styles = StyleSheet.create({
 		lineHeight: 22,
 		color: colors.muted,
 		textAlign: "center"
-	},
-	pill: {
-		borderRadius: radius.pill
 	}
 })

@@ -3,6 +3,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/ui/StateView"
 import { StatusPill } from "@/components/ui/StatusPill"
 import { useTripHistory } from "@/features/trips/queries"
 import { errorMessage } from "@/lib/errors"
+import { colors, spacing, typography } from "@/theme/tokens"
 import { Ionicons } from "@expo/vector-icons"
 import { router, useFocusEffect } from "expo-router"
 import { useCallback } from "react"
@@ -15,7 +16,6 @@ import {
 	View
 } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
-import { colors, spacing, typography } from "@/theme/tokens"
 import type { Trip } from "@/types/trip"
 
 function formatDate(value: string): string {
@@ -41,6 +41,7 @@ export default function TripsScreen() {
 	return (
 		<SafeAreaView style={styles.safeArea} edges={["top"]}>
 			<View style={styles.header}>
+				<Text style={styles.brand}>rydr</Text>
 				<Text style={styles.title}>Trips</Text>
 				<Text style={styles.subtitle}>Your ride history</Text>
 			</View>
@@ -57,12 +58,14 @@ export default function TripsScreen() {
 					data={trips}
 					keyExtractor={(trip) => trip.id}
 					contentContainerStyle={styles.list}
+					showsVerticalScrollIndicator={false}
 					refreshControl={
 						<RefreshControl
 							refreshing={history.isRefetching}
 							onRefresh={() => {
 								void refetchHistory()
 							}}
+							tintColor={colors.text}
 						/>
 					}
 					ListEmptyComponent={
@@ -76,6 +79,7 @@ export default function TripsScreen() {
 						<Pressable
 							accessibilityRole="button"
 							accessibilityLabel={`Trip ${item.id.slice(0, 8)} ${item.status}`}
+							style={({ pressed }) => pressed && styles.pressed}
 							onPress={() =>
 								router.push({
 									pathname: "/trip/[id]",
@@ -92,13 +96,22 @@ export default function TripsScreen() {
 								</View>
 								<Text style={styles.date}>{formatDate(item.createdAt)}</Text>
 								<View style={styles.routeRow}>
-									<Ionicons name="location-outline" size={14} color={colors.subtle} />
+									<Ionicons
+										name="location-outline"
+										size={15}
+										color={colors.subtle}
+									/>
 									<Text style={styles.route}>
 										{item.pickupLatitude.toFixed(4)},{" "}
 										{item.pickupLongitude.toFixed(4)} →{" "}
 										{item.destinationLatitude.toFixed(4)},{" "}
 										{item.destinationLongitude.toFixed(4)}
 									</Text>
+									<Ionicons
+										name="chevron-forward"
+										size={16}
+										color={colors.subtle}
+									/>
 								</View>
 							</Card>
 						</Pressable>
@@ -116,23 +129,33 @@ const styles = StyleSheet.create({
 	},
 	header: {
 		paddingHorizontal: spacing.xxl,
-		paddingTop: spacing.lg,
-		paddingBottom: spacing.sm
+		paddingTop: spacing.xl,
+		paddingBottom: spacing.sm,
+		gap: spacing.xs
+	},
+	brand: {
+		fontSize: 16,
+		fontWeight: "800",
+		letterSpacing: -0.4,
+		color: colors.text
 	},
 	title: {
 		fontSize: typography.title,
 		fontWeight: "700",
+		letterSpacing: -0.5,
 		color: colors.text
 	},
 	subtitle: {
 		fontSize: typography.body,
-		color: colors.muted,
-		marginTop: spacing.xs
+		color: colors.muted
 	},
 	list: {
 		padding: spacing.xxl,
 		gap: spacing.md,
 		paddingBottom: 40
+	},
+	pressed: {
+		opacity: 0.6
 	},
 	cardHeader: {
 		flexDirection: "row",
@@ -156,6 +179,7 @@ const styles = StyleSheet.create({
 	route: {
 		flex: 1,
 		fontSize: typography.label,
+		lineHeight: 19,
 		color: colors.muted
 	}
 })

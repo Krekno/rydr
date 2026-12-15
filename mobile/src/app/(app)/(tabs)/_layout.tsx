@@ -1,4 +1,5 @@
 import { useSession } from "@/contexts/SessionContext"
+import { colors } from "@/theme/tokens"
 import { Ionicons } from "@expo/vector-icons"
 import { Tabs } from "expo-router"
 
@@ -9,16 +10,28 @@ export default function AppLayout() {
 		<Tabs
 			screenOptions={{
 				headerShown: false,
-				tabBarActiveTintColor: "#000",
-				tabBarInactiveTintColor: "#999"
+				tabBarActiveTintColor: colors.text,
+				tabBarInactiveTintColor: colors.subtle,
+				tabBarStyle: {
+					backgroundColor: colors.surface,
+					borderTopColor: colors.border
+				},
+				tabBarLabelStyle: {
+					fontSize: 11,
+					fontWeight: "600"
+				}
 			}}
 		>
 			<Tabs.Screen
 				name="index"
 				options={{
 					title: "Ride",
-					tabBarIcon: ({ color }) => (
-						<Ionicons name="car-outline" size={24} color={String(color)} />
+					tabBarIcon: ({ color, focused }) => (
+						<Ionicons
+							name={focused ? "car" : "car-outline"}
+							size={23}
+							color={String(color)}
+						/>
 					)
 				}}
 			/>
@@ -26,8 +39,12 @@ export default function AppLayout() {
 				name="trips"
 				options={{
 					title: "Trips",
-					tabBarIcon: ({ color }) => (
-						<Ionicons name="time-outline" size={24} color={String(color)} />
+					tabBarIcon: ({ color, focused }) => (
+						<Ionicons
+							name={focused ? "time" : "time-outline"}
+							size={23}
+							color={String(color)}
+						/>
 					)
 				}}
 			/>
@@ -36,8 +53,12 @@ export default function AppLayout() {
 				options={{
 					title: "Drive",
 					href: isDriver ? "/driver" : null,
-					tabBarIcon: ({ color }) => (
-						<Ionicons name="navigate-outline" size={24} color={String(color)} />
+					tabBarIcon: ({ color, focused }) => (
+						<Ionicons
+							name={focused ? "navigate" : "navigate-outline"}
+							size={23}
+							color={String(color)}
+						/>
 					)
 				}}
 			/>
@@ -45,8 +66,12 @@ export default function AppLayout() {
 				name="profile"
 				options={{
 					title: "Profile",
-					tabBarIcon: ({ color }) => (
-						<Ionicons name="person-outline" size={24} color={String(color)} />
+					tabBarIcon: ({ color, focused }) => (
+						<Ionicons
+							name={focused ? "person" : "person-outline"}
+							size={23}
+							color={String(color)}
+						/>
 					)
 				}}
 			/>

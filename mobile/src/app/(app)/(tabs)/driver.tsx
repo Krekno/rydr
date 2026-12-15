@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/Button"
 import { Card } from "@/components/ui/Card"
+import { Notice } from "@/components/ui/Notice"
 import { StatusPill } from "@/components/ui/StatusPill"
 import { useSession } from "@/contexts/SessionContext"
 import { setDriverStatus } from "@/features/driver/api"
@@ -14,14 +15,20 @@ import {
 import { acceptOffer, rejectOffer } from "@/features/trips/api"
 import { useActiveTrip, useCurrentOffer } from "@/features/trips/queries"
 import { errorMessage } from "@/lib/errors"
+import { colors, spacing, typography } from "@/theme/tokens"
 import { Ionicons } from "@expo/vector-icons"
+import { useQueryClient } from "@tanstack/react-query"
 import * as Location from "expo-location"
 import { router, useFocusEffect } from "expo-router"
 import { useCallback, useEffect, useRef, useState } from "react"
-import { ScrollView, StyleSheet, Text, View } from "react-native"
+import {
+	RefreshControl,
+	ScrollView,
+	StyleSheet,
+	Text,
+	View
+} from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
-import { colors, spacing, typography } from "@/theme/tokens"
-import { useQueryClient } from "@tanstack/react-query"
 
 export default function DriverScreen() {
 	const { driverProfile, refreshProfile } = useSession()
@@ -191,6 +198,10 @@ export default function DriverScreen() {
 		void offerQuery.refetch()
 	}
 
+	async function handleRefresh() {
+		await Promise.all([refreshProfile(), refetchOffer(), refetchActive()])
+	}
+
 	const actionLabel =
 		driverProfile.status === "ON_TRIP"
 			? "On trip"
@@ -200,22 +211,42 @@ export default function DriverScreen() {
 
 	return (
 		<SafeAreaView style={styles.safeArea} edges={["top"]}>
-			<ScrollView contentContainerStyle={styles.container}>
-				<Text style={styles.eyebrow}>DRIVER</Text>
-				<Text style={styles.title}>
-					{driverProfile.firstName} {driverProfile.lastName}
-				</Text>
+			<ScrollView
+				contentContainerStyle={styles.container}
+				showsVerticalScrollIndicator={false}
+				refreshControl={
+					<RefreshControl
+						refreshing={activeTripQuery.isRefetching || offerQuery.isRefetching}
+						onRefresh={() => {
+							void handleRefresh()
+						}}
+						tintColor={colors.text}
+					/>
+				}
+			>
+				<View style={styles.header}>
+					<Text style={styles.brand}>rydr</Text>
+					<Text style={styles.title}>
+						{driverProfile.firstName} {driverProfile.lastName}
+					</Text>
+				</View>
 
-				{error ? <Text style={styles.error}>{error}</Text> : null}
-				{isOnline && pinger.error ? (
-					<Text style={styles.error}>{pinger.error}</Text>
-				) : null}
+				{error ? <Notice message={error} /> : null}
+				{isOnline && pinger.error ? <Notice message={pinger.error} /> : null}
 
 				<Card>
 					<View style={styles.row}>
-						<Text style={styles.label}>Status</Text>
+						<View style={styles.rowLabel}>
+							<Ionicons
+								name="radio-button-on-outline"
+								size={18}
+								color={colors.muted}
+							/>
+							<Text style={styles.label}>Status</Text>
+						</View>
 						<StatusPill status={driverProfile.status} />
 					</View>
+					<View style={styles.divider} />
 					<View style={styles.row}>
 						<Text style={styles.label}>Verification</Text>
 						<Text style={styles.value}>
@@ -238,6 +269,7 @@ export default function DriverScreen() {
 
 				<Button
 					title={actionLabel}
+					icon="power-outline"
 					onPress={isOnline ? goOffline : goOnline}
 					loading={busy}
 					disabled={driverProfile.status === "ON_TRIP" || !driverProfile.isVerified}
@@ -245,10 +277,17 @@ export default function DriverScreen() {
 
 				{!driverProfile.isVerified ? (
 					<Card>
-						<Text style={styles.cardTitle}>Verification pending</Text>
-						<Text style={styles.muted}>
-							An admin must verify your driver account before you can go online.
-						</Text>
+						<View style={styles.infoRow}>
+							<View style={styles.iconCircle}>
+								<Ionicons name="time-outline" size={20} color={colors.text} />
+							</View>
+							<View style={styles.infoText}>
+								<Text style={styles.cardTitle}>Verification pending</Text>
+								<Text style={styles.muted}>
+									An admin must verify your driver account before you can go online.
+								</Text>
+							</View>
+						</View>
 					</Card>
 				) : null}
 
@@ -273,6 +312,7 @@ export default function DriverScreen() {
 						</Text>
 						<Button
 							title="Open trip"
+							icon="arrow-forward"
 							onPress={() =>
 								router.push({
 									pathname: "/trip/[id]",
@@ -286,28 +326,35 @@ export default function DriverScreen() {
 				<View style={styles.linkRow}>
 					<Button
 						title="Vehicles"
+						icon="car-outline"
 						variant="secondary"
+						style={styles.flex}
 						onPress={() => router.push("/driver/vehicles")}
 					/>
 					<Button
-						title="Driver history"
+						title="History"
+						icon="time-outline"
 						variant="secondary"
+						style={styles.flex}
 						onPress={() => router.push("/driver/history")}
 					/>
 				</View>
 
 				<Card>
 					<View style={styles.infoRow}>
-						<Ionicons name="car-outline" size={20} color={colors.accent} />
-						<Text style={styles.muted}>
-							{driverProfile.vehicles.length} vehicle
-							{driverProfile.vehicles.length === 1 ? "" : "s"} on file
-						</Text>
+						<View style={styles.iconCircle}>
+							<Ionicons name="navigate-outline" size={20} color={colors.text} />
+						</View>
+						<View style={styles.infoText}>
+							<Text style={styles.muted}>
+								{driverProfile.vehicles.length} vehicle
+								{driverProfile.vehicles.length === 1 ? "" : "s"} on file
+							</Text>
+							<Text style={styles.hint}>
+								Location is shared while this screen is open and you are online.
+							</Text>
+						</View>
 					</View>
-					<Text style={styles.muted}>
-						Foreground location is shared while you are online. Background
-						location arrives in the final phase.
-					</Text>
 				</Card>
 			</ScrollView>
 		</SafeAreaView>
@@ -324,20 +371,19 @@ const styles = StyleSheet.create({
 		gap: spacing.lg,
 		paddingBottom: 40
 	},
-	eyebrow: {
-		fontSize: typography.caption,
-		fontWeight: "700",
-		letterSpacing: 2,
-		color: colors.accent
+	header: {
+		gap: spacing.xs
 	},
-	title: {
-		fontSize: 30,
-		fontWeight: "700",
+	brand: {
+		fontSize: 16,
+		fontWeight: "800",
+		letterSpacing: -0.4,
 		color: colors.text
 	},
-	cardTitle: {
-		fontSize: typography.heading,
+	title: {
+		fontSize: typography.title,
 		fontWeight: "700",
+		letterSpacing: -0.5,
 		color: colors.text
 	},
 	row: {
@@ -346,13 +392,28 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		gap: spacing.md
 	},
+	rowLabel: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: spacing.sm
+	},
+	divider: {
+		height: 1,
+		backgroundColor: colors.border,
+		marginVertical: spacing.xs
+	},
 	label: {
 		fontSize: typography.label,
-		color: colors.subtle
+		color: colors.muted
 	},
 	value: {
-		fontSize: typography.body,
+		fontSize: typography.label,
 		fontWeight: "600",
+		color: colors.text
+	},
+	cardTitle: {
+		fontSize: typography.heading,
+		fontWeight: "700",
 		color: colors.text
 	},
 	muted: {
@@ -360,17 +421,33 @@ const styles = StyleSheet.create({
 		lineHeight: 21,
 		color: colors.muted
 	},
-	error: {
-		color: colors.danger,
-		fontSize: typography.body
+	hint: {
+		fontSize: typography.label,
+		lineHeight: 19,
+		color: colors.subtle
+	},
+	infoRow: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: spacing.md
+	},
+	infoText: {
+		flex: 1,
+		gap: spacing.xs
+	},
+	iconCircle: {
+		width: 40,
+		height: 40,
+		borderRadius: 20,
+		backgroundColor: colors.surfaceMuted,
+		alignItems: "center",
+		justifyContent: "center"
 	},
 	linkRow: {
 		flexDirection: "row",
 		gap: spacing.sm
 	},
-	infoRow: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: spacing.sm
+	flex: {
+		flex: 1
 	}
 })

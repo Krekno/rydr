@@ -36,7 +36,7 @@ export function DriverCard({ driver }: { driver: DriverProfile }) {
 
 			<View style={styles.identityRow}>
 				<View style={styles.avatar}>
-					<Ionicons name="person" size={20} color="#fff" />
+					<Ionicons name="person" size={20} color={colors.primaryText} />
 				</View>
 				<View style={styles.identityText}>
 					<Text style={styles.name}>
@@ -48,7 +48,7 @@ export function DriverCard({ driver }: { driver: DriverProfile }) {
 
 			{vehicle ? (
 				<View style={styles.vehicleRow}>
-					<Ionicons name="car-outline" size={20} color={colors.accent} />
+					<Ionicons name="car-outline" size={20} color={colors.text} />
 					<View style={styles.vehicleText}>
 						<Text style={styles.vehicle}>
 							{vehicle.make} {vehicle.model}

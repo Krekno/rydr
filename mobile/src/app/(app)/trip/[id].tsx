@@ -1,5 +1,7 @@
+import { BackButton } from "@/components/ui/BackButton"
 import { Button } from "@/components/ui/Button"
 import { Card } from "@/components/ui/Card"
+import { Notice } from "@/components/ui/Notice"
 import { ErrorState, LoadingState } from "@/components/ui/StateView"
 import { StatusPill } from "@/components/ui/StatusPill"
 import { useSession } from "@/contexts/SessionContext"
@@ -33,7 +35,7 @@ import {
 	View
 } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
-import { colors, radius, spacing, typography } from "@/theme/tokens"
+import { colors, spacing, typography } from "@/theme/tokens"
 import type { TripStatus } from "@/types/trip"
 
 const CANCELLABLE: TripStatus[] = [
@@ -159,7 +161,7 @@ export default function TripDetailScreen() {
 	return (
 		<SafeAreaView style={styles.safeArea} edges={["top"]}>
 			<View style={styles.header}>
-				<Button title="Back" variant="ghost" onPress={goBack} />
+				<BackButton onPress={goBack} />
 			</View>
 
 			{tripQuery.isLoading ? (
@@ -179,7 +181,7 @@ export default function TripDetailScreen() {
 						<StatusPill status={trip.status} />
 					</View>
 
-					{actionError ? <Text style={styles.error}>{actionError}</Text> : null}
+					{actionError ? <Notice message={actionError} /> : null}
 
 					{!isDriverView && trip.driverId ? (
 						driverQuery.isLoading ? (
@@ -189,11 +191,9 @@ export default function TripDetailScreen() {
 						) : driverQuery.isError ? (
 							<Card>
 								<Text style={styles.cardTitle}>Driver details</Text>
-								<Text style={styles.error}>
-									{errorMessage(driverQuery.error)}
-								</Text>
+								<Notice message={errorMessage(driverQuery.error)} />
 								<Button
-									title="Retry"
+									title="Try again"
 									variant="secondary"
 									onPress={() => driverQuery.refetch()}
 									loading={driverQuery.isRefetching}
@@ -237,9 +237,7 @@ export default function TripDetailScreen() {
 									) : null}
 									{paymentQuery.data.status === "FAILED" &&
 									paymentQuery.data.errorMessage ? (
-										<Text style={styles.error}>
-											{paymentQuery.data.errorMessage}
-										</Text>
+										<Notice message={paymentQuery.data.errorMessage} />
 									) : null}
 									<Button
 										title="Refresh payment status"
@@ -267,6 +265,7 @@ export default function TripDetailScreen() {
 					{!isDriverView && trip.status === "COMPLETED" ? (
 						<Button
 							title="Rate this trip"
+							icon="star-outline"
 							onPress={() =>
 								router.push({
 									pathname: "/rating/[tripId]",
@@ -278,7 +277,7 @@ export default function TripDetailScreen() {
 
 					<Card>
 						<View style={styles.locationRow}>
-							<View style={[styles.dot, { backgroundColor: colors.accent }]} />
+							<View style={[styles.dot, { backgroundColor: colors.primary }]} />
 							<View style={styles.locationText}>
 								<Text style={styles.cardLabel}>PICKUP</Text>
 								<Text style={styles.coordinate}>
@@ -322,9 +321,7 @@ export default function TripDetailScreen() {
 								{riderQuery.isLoading ? (
 									<LoadingState message="Loading rider…" />
 								) : riderQuery.isError ? (
-									<Text style={styles.error}>
-										{errorMessage(riderQuery.error)}
-									</Text>
+									<Notice message={errorMessage(riderQuery.error)} />
 								) : riderQuery.data ? (
 									<>
 										<Text style={styles.cardTitle}>
@@ -341,6 +338,7 @@ export default function TripDetailScreen() {
 								<Text style={styles.cardTitle}>Trip navigation</Text>
 								<Button
 									title="Open pickup in maps"
+									icon="map-outline"
 									variant="secondary"
 									onPress={() =>
 										openMaps(trip.pickupLatitude, trip.pickupLongitude)
@@ -348,6 +346,7 @@ export default function TripDetailScreen() {
 								/>
 								<Button
 									title="Open destination in maps"
+									icon="map-outline"
 									variant="secondary"
 									onPress={() =>
 										openMaps(
@@ -361,18 +360,21 @@ export default function TripDetailScreen() {
 							{trip.status === "DRIVER_ASSIGNED" ? (
 								<Button
 									title="I have arrived"
+									icon="location-outline"
 									loading={arrive.isPending}
 									onPress={() => arrive.mutate(trip.id)}
 								/>
 							) : trip.status === "DRIVER_ARRIVED" ? (
 								<Button
 									title="Start trip"
+									icon="play-outline"
 									loading={start.isPending}
 									onPress={() => start.mutate(trip.id)}
 								/>
 							) : trip.status === "IN_PROGRESS" ? (
 								<Button
 									title="Complete trip"
+									icon="flag-outline"
 									loading={complete.isPending}
 									onPress={() => complete.mutate(trip.id)}
 								/>
@@ -393,12 +395,16 @@ export default function TripDetailScreen() {
 							) : null}
 
 							<Card>
-								<Ionicons
-									name="navigate-outline"
-									size={24}
-									color={colors.accent}
-								/>
-								<Text style={styles.cardTitle}>Live tracking</Text>
+								<View style={styles.trackingHeader}>
+									<View style={styles.trackingIcon}>
+										<Ionicons
+											name="navigate-outline"
+											size={20}
+											color={colors.text}
+										/>
+									</View>
+									<Text style={styles.cardTitle}>Live tracking</Text>
+								</View>
 								{trackingEnabled ? (
 									<>
 										<Text style={styles.trackingDistance}>
@@ -407,23 +413,20 @@ export default function TripDetailScreen() {
 												: "Waiting for the driver's location…"}
 										</Text>
 										{driverLocation ? (
-											<>
-												<Text style={styles.muted}>
+											<View style={styles.trackingDetails}>
+												<Text style={styles.caption}>Last location</Text>
+												<Text style={styles.coordinate}>
 													{driverLocation.latitude.toFixed(5)},{" "}
 													{driverLocation.longitude.toFixed(5)}
 												</Text>
-												<Text style={styles.muted}>
+												<Text style={styles.caption}>
 													Updated{" "}
 													{new Date(
 														driverLocation.timestamp
 													).toLocaleTimeString()}
 												</Text>
-											</>
+											</View>
 										) : null}
-										<Text style={styles.caption}>
-											The map marker will replace this view in the final map
-											phase.
-										</Text>
 									</>
 								) : (
 									<Text style={styles.muted}>
@@ -436,6 +439,7 @@ export default function TripDetailScreen() {
 							{CANCELLABLE.includes(trip.status) ? (
 								<Button
 									title="Cancel trip"
+									icon="close-circle-outline"
 									variant="danger"
 									loading={cancelTrip.isPending}
 									onPress={handleCancel}
@@ -455,12 +459,13 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.background
 	},
 	header: {
-		paddingHorizontal: spacing.md,
+		paddingHorizontal: spacing.xxl,
 		paddingTop: spacing.xs
 	},
 	container: {
 		padding: spacing.xxl,
-		gap: spacing.lg
+		gap: spacing.lg,
+		paddingBottom: 48
 	},
 	titleRow: {
 		flexDirection: "row",
@@ -471,28 +476,21 @@ const styles = StyleSheet.create({
 		gap: spacing.xs
 	},
 	eyebrow: {
-		fontSize: typography.caption,
+		fontSize: 11,
 		fontWeight: "700",
-		letterSpacing: 2,
-		color: colors.accent
+		letterSpacing: 1.4,
+		color: colors.subtle
 	},
 	title: {
 		fontSize: 28,
 		fontWeight: "700",
+		letterSpacing: -0.4,
 		color: colors.text
-	},
-	card: {
-		backgroundColor: colors.surface,
-		borderRadius: radius.xl,
-		padding: spacing.xl,
-		gap: spacing.sm,
-		borderWidth: 1,
-		borderColor: colors.border
 	},
 	cardLabel: {
 		fontSize: 11,
 		fontWeight: "700",
-		letterSpacing: 1.5,
+		letterSpacing: 1.4,
 		color: colors.subtle
 	},
 	cardTitle: {
@@ -556,7 +554,21 @@ const styles = StyleSheet.create({
 	trackingHeader: {
 		flexDirection: "row",
 		alignItems: "center",
-		gap: spacing.sm
+		gap: spacing.md
+	},
+	trackingIcon: {
+		width: 36,
+		height: 36,
+		borderRadius: 18,
+		backgroundColor: colors.surfaceMuted,
+		alignItems: "center",
+		justifyContent: "center"
+	},
+	trackingDetails: {
+		gap: spacing.xs,
+		paddingTop: spacing.sm,
+		borderTopWidth: 1,
+		borderTopColor: colors.border
 	},
 	trackingDistance: {
 		fontSize: typography.heading,

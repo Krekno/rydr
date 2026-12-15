@@ -1,5 +1,9 @@
+import { Button } from "@/components/ui/Button"
+import { Card } from "@/components/ui/Card"
 import { KeyboardScreen } from "@/components/ui/KeyboardScreen"
+import { Notice } from "@/components/ui/Notice"
 import { StatusPill } from "@/components/ui/StatusPill"
+import { TextField } from "@/components/ui/TextField"
 import { useSession } from "@/contexts/SessionContext"
 import { useRealtime } from "@/features/realtime/RealtimeProvider"
 import api from "@/lib/api"
@@ -10,16 +14,15 @@ import {
 	isValidPassword,
 	isValidPhoneNumber
 } from "@/lib/validation"
+import { colors, spacing, typography } from "@/theme/tokens"
 import { Ionicons } from "@expo/vector-icons"
 import { router } from "expo-router"
 import { useState } from "react"
 import {
-	ActivityIndicator,
 	Pressable,
 	RefreshControl,
 	StyleSheet,
 	Text,
-	TextInput,
 	View
 } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
@@ -175,174 +178,167 @@ export default function ProfileScreen() {
 		<SafeAreaView style={styles.safeArea} edges={["top"]}>
 			<KeyboardScreen
 				contentContainerStyle={styles.container}
+				showsVerticalScrollIndicator={false}
 				refreshControl={
 					<RefreshControl
 						refreshing={refreshing}
 						onRefresh={handleRefresh}
-						tintColor="#208AEF"
+						tintColor={colors.text}
 					/>
 				}
 			>
+				<View style={styles.header}>
+					<Text style={styles.brand}>rydr</Text>
 					<Text style={styles.title}>Profile</Text>
 					<Text style={styles.subtitle}>{user.email}</Text>
+				</View>
 
-					{error ? <Text style={styles.error}>{error}</Text> : null}
-					{refreshError ? <Text style={styles.error}>{refreshError}</Text> : null}
-					{success ? <Text style={styles.success}>{success}</Text> : null}
+				{error ? <Notice message={error} /> : null}
+				{refreshError ? <Notice message={refreshError} /> : null}
+				{success ? <Notice tone="success" message={success} /> : null}
 
-					<View style={styles.card}>
-						<Text style={styles.cardTitle}>Account mode</Text>
-
-						<View style={styles.row}>
-							<Text style={styles.label}>Mode</Text>
-							<Text style={styles.value}>
-								{driverProfile ? "Rider and driver" : "Rider"}
+				<Card>
+					<View style={styles.cardHeader}>
+						<Text style={styles.cardTitle}>Account</Text>
+						<View style={styles.modePill}>
+							<Text style={styles.modeText}>
+								{driverProfile ? "Rider & driver" : "Rider"}
 							</Text>
 						</View>
+					</View>
 
-						<View style={styles.row}>
-							<Text style={styles.label}>Driver status</Text>
-							{driverProfile ? (
-								<StatusPill status={driverProfile.status} />
-							) : (
-								<Text style={styles.value}>Not registered</Text>
-							)}
-						</View>
-
+					<View style={styles.row}>
+						<Text style={styles.label}>Driver status</Text>
 						{driverProfile ? (
-							<View style={styles.row}>
-								<Text style={styles.label}>Verification</Text>
-								<Text style={styles.value}>
-									{driverProfile.isVerified ? "Verified" : "Pending"}
-								</Text>
-							</View>
-						) : null}
-
-						<View style={styles.row}>
-							<Text style={styles.label}>Live updates</Text>
-							<Text style={styles.value}>{realtime.status}</Text>
-						</View>
-
-						{driverProfile ? (
-							<Text style={styles.hint}>
-								Open the Drive tab for the driver dashboard.
-							</Text>
+							<StatusPill status={driverProfile.status} />
 						) : (
-							<>
-								<Text style={styles.hint}>
-									Rider features stay available on this account.
-								</Text>
-								<Pressable
-									style={[styles.secondaryButton, applying && styles.buttonDisabled]}
-									onPress={confirmBecomeDriver}
-									disabled={applying}
-								>
-									{applying ? (
-										<ActivityIndicator color="#111" />
-									) : (
-										<Text style={styles.secondaryButtonText}>
-											Apply to drive
-										</Text>
-									)}
-								</Pressable>
-							</>
+							<Text style={styles.value}>Not registered</Text>
 						)}
 					</View>
 
-					<View style={styles.card}>
-						<Text style={styles.cardTitle}>Payments</Text>
-						<Text style={styles.hint}>
-							View ride receipts and manage your buyer profile and cards.
-						</Text>
-						<Pressable
-							style={styles.secondaryButton}
-							onPress={() => router.push("/payment")}
-						>
-							<Text style={styles.secondaryButtonText}>Payments & cards</Text>
-						</Pressable>
+					{driverProfile ? (
+						<View style={styles.row}>
+							<Text style={styles.label}>Verification</Text>
+							<Text style={styles.value}>
+								{driverProfile.isVerified ? "Verified" : "Pending"}
+							</Text>
+						</View>
+					) : null}
+
+					<View style={styles.row}>
+						<Text style={styles.label}>Live updates</Text>
+						<Text style={styles.value}>{realtime.status}</Text>
 					</View>
 
-					<View style={styles.card}>
-						<Text style={styles.cardTitle}>Personal information</Text>
+					{driverProfile ? (
+						<Text style={styles.hint}>
+							Open the Drive tab for the driver dashboard.
+						</Text>
+					) : (
+						<>
+							<Text style={styles.hint}>
+								Rider features stay available after you apply to drive.
+							</Text>
+							<Button
+								title="Apply to drive"
+								icon="car-outline"
+								variant="secondary"
+								onPress={confirmBecomeDriver}
+								loading={applying}
+							/>
+						</>
+					)}
+				</Card>
 
-						<TextInput
-							style={styles.input}
+				<Card>
+					<Text style={styles.cardTitle}>Payments</Text>
+					<Text style={styles.hint}>
+						View ride receipts and manage your buyer profile and cards.
+					</Text>
+					<Button
+						title="Payments & cards"
+						icon="card-outline"
+						variant="secondary"
+						onPress={() => router.push("/payment")}
+					/>
+				</Card>
+
+				<Card>
+					<Text style={styles.cardTitle}>Personal information</Text>
+
+					<View style={styles.rowInputs}>
+						<TextField
+							containerStyle={styles.flex}
+							label="First name"
 							placeholder="First name"
 							value={firstName}
 							onChangeText={setFirstName}
 						/>
-						<TextInput
-							style={styles.input}
+						<TextField
+							containerStyle={styles.flex}
+							label="Last name"
 							placeholder="Last name"
 							value={lastName}
 							onChangeText={setLastName}
 						/>
-
-						<View style={styles.phoneRow}>
-							<TextInput
-								style={[styles.input, styles.countryCode]}
-								placeholder="+90"
-								value={countryCode}
-								onChangeText={setCountryCode}
-								keyboardType="phone-pad"
-							/>
-							<TextInput
-								style={[styles.input, styles.phoneNumber]}
-								placeholder="Phone number"
-								value={phoneNumber}
-								onChangeText={setPhoneNumber}
-								keyboardType="phone-pad"
-							/>
-						</View>
-
-						<Pressable
-							style={[styles.button, saving && styles.buttonDisabled]}
-							onPress={saveProfile}
-							disabled={saving}
-						>
-							{saving ? (
-								<ActivityIndicator color="#fff" />
-							) : (
-								<Text style={styles.buttonText}>Save profile</Text>
-							)}
-						</Pressable>
 					</View>
 
-					<View style={styles.card}>
-						<Text style={styles.cardTitle}>Password</Text>
-
-						<TextInput
-							style={styles.input}
-							placeholder="Current password"
-							value={currentPassword}
-							onChangeText={setCurrentPassword}
-							secureTextEntry
+					<View style={styles.rowInputs}>
+						<TextField
+							containerStyle={styles.countryCode}
+							label="Code"
+							placeholder="+90"
+							value={countryCode}
+							onChangeText={setCountryCode}
+							keyboardType="phone-pad"
 						/>
-						<TextInput
-							style={styles.input}
-							placeholder="New password (minimum 8 characters)"
-							value={newPassword}
-							onChangeText={setNewPassword}
-							secureTextEntry
+						<TextField
+							containerStyle={styles.flex}
+							label="Phone number"
+							placeholder="Phone number"
+							value={phoneNumber}
+							onChangeText={setPhoneNumber}
+							keyboardType="phone-pad"
 						/>
-
-						<Pressable
-							style={[styles.button, changingPassword && styles.buttonDisabled]}
-							onPress={changePassword}
-							disabled={changingPassword}
-						>
-							{changingPassword ? (
-								<ActivityIndicator color="#fff" />
-							) : (
-								<Text style={styles.buttonText}>Change password</Text>
-							)}
-						</Pressable>
 					</View>
 
-					<Pressable style={styles.logout} onPress={confirmSignOut}>
-						<Ionicons name="log-out-outline" size={20} color="#C62828" />
-						<Text style={styles.logoutText}>Log out</Text>
-					</Pressable>
+					<Button title="Save profile" onPress={saveProfile} loading={saving} />
+				</Card>
+
+				<Card>
+					<Text style={styles.cardTitle}>Password</Text>
+
+					<TextField
+						label="Current password"
+						placeholder="Current password"
+						value={currentPassword}
+						onChangeText={setCurrentPassword}
+						secureTextEntry
+					/>
+					<TextField
+						label="New password"
+						placeholder="At least 8 characters"
+						value={newPassword}
+						onChangeText={setNewPassword}
+						secureTextEntry
+					/>
+
+					<Button
+						title="Change password"
+						variant="secondary"
+						onPress={changePassword}
+						loading={changingPassword}
+					/>
+				</Card>
+
+				<Pressable
+					accessibilityRole="button"
+					style={({ pressed }) => [styles.logout, pressed && styles.logoutPressed]}
+					onPress={confirmSignOut}
+				>
+					<Ionicons name="log-out-outline" size={20} color={colors.danger} />
+					<Text style={styles.logoutText}>Log out</Text>
+				</Pressable>
 			</KeyboardScreen>
 		</SafeAreaView>
 	)
@@ -351,120 +347,102 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
 	safeArea: {
 		flex: 1,
-		backgroundColor: "#F7F8FA"
+		backgroundColor: colors.background
 	},
 	container: {
-		padding: 24,
-		gap: 16,
+		padding: spacing.xxl,
+		gap: spacing.lg,
 		paddingBottom: 48
 	},
+	header: {
+		gap: spacing.xs
+	},
+	brand: {
+		fontSize: 16,
+		fontWeight: "800",
+		letterSpacing: -0.4,
+		color: colors.text
+	},
 	title: {
-		fontSize: 32,
+		fontSize: typography.title,
 		fontWeight: "700",
-		color: "#111"
+		letterSpacing: -0.5,
+		color: colors.text
 	},
 	subtitle: {
-		fontSize: 15,
-		color: "#5C6270",
-		marginTop: -8
+		fontSize: typography.body,
+		color: colors.muted
 	},
-	card: {
-		backgroundColor: "#fff",
-		borderRadius: 18,
-		padding: 20,
-		gap: 12,
-		borderWidth: 1,
-		borderColor: "#ECEEF2"
+	cardHeader: {
+		flexDirection: "row",
+		justifyContent: "space-between",
+		alignItems: "center",
+		gap: spacing.md
 	},
 	cardTitle: {
-		fontSize: 17,
+		fontSize: typography.heading,
 		fontWeight: "700",
-		color: "#111"
+		color: colors.text
 	},
-	input: {
-		borderWidth: 1,
-		borderColor: "#DDE1E7",
-		borderRadius: 12,
-		paddingHorizontal: 14,
-		paddingVertical: 13,
-		fontSize: 16,
-		color: "#111",
-		backgroundColor: "#FBFCFD"
+	modePill: {
+		paddingHorizontal: spacing.md,
+		paddingVertical: spacing.xs,
+		borderRadius: 999,
+		backgroundColor: colors.surfaceMuted
 	},
-	phoneRow: {
-		flexDirection: "row",
-		gap: 10
-	},
-	countryCode: {
-		width: 88
-	},
-	phoneNumber: {
-		flex: 1
-	},
-	button: {
-		backgroundColor: "#111",
-		borderRadius: 12,
-		paddingVertical: 15,
-		alignItems: "center"
-	},
-	buttonDisabled: {
-		opacity: 0.6
-	},
-	buttonText: {
-		color: "#fff",
-		fontSize: 16,
-		fontWeight: "600"
-	},
-	secondaryButton: {
-		borderWidth: 1,
-		borderColor: "#111",
-		borderRadius: 12,
-		paddingVertical: 14,
-		alignItems: "center"
-	},
-	secondaryButtonText: {
-		color: "#111",
-		fontSize: 15,
-		fontWeight: "600"
+	modeText: {
+		fontSize: typography.caption,
+		fontWeight: "600",
+		color: colors.muted
 	},
 	row: {
 		flexDirection: "row",
-		justifyContent: "space-between"
+		justifyContent: "space-between",
+		alignItems: "center",
+		gap: spacing.md
 	},
 	label: {
-		fontSize: 14,
-		color: "#8A8F98"
+		fontSize: typography.label,
+		color: colors.muted
 	},
 	value: {
-		fontSize: 14,
+		fontSize: typography.label,
 		fontWeight: "600",
-		color: "#111"
+		color: colors.text
 	},
 	hint: {
-		fontSize: 14,
-		lineHeight: 21,
-		color: "#5C6270"
+		fontSize: typography.label,
+		lineHeight: 19,
+		color: colors.muted
+	},
+	rowInputs: {
+		flexDirection: "row",
+		gap: spacing.sm
+	},
+	flex: {
+		flex: 1
+	},
+	countryCode: {
+		width: 88
 	},
 	logout: {
 		flexDirection: "row",
 		alignItems: "center",
 		justifyContent: "center",
-		gap: 8,
-		paddingVertical: 16
+		gap: spacing.sm,
+		minHeight: 48,
+		paddingVertical: spacing.md,
+		borderRadius: 12,
+		borderWidth: 1,
+		borderColor: colors.border,
+		backgroundColor: colors.surface
+	},
+	logoutPressed: {
+		opacity: 0.6
 	},
 	logoutText: {
-		color: "#C62828",
-		fontSize: 16,
+		color: colors.danger,
+		fontSize: typography.body,
 		fontWeight: "600"
-	},
-	error: {
-		color: "#C62828",
-		fontSize: 14,
-		lineHeight: 20
-	},
-	success: {
-		color: "#1B7F4C",
-		fontSize: 14,
-		lineHeight: 20
 	}
 })

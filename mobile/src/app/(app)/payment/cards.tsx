@@ -1,6 +1,8 @@
+import { BackButton } from "@/components/ui/BackButton"
 import { Button } from "@/components/ui/Button"
 import { Card } from "@/components/ui/Card"
 import { KeyboardScreen } from "@/components/ui/KeyboardScreen"
+import { Notice } from "@/components/ui/Notice"
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/StateView"
 import { TextField } from "@/components/ui/TextField"
 import {
@@ -11,19 +13,29 @@ import {
 	useSaveBuyer,
 	useSetDefaultCard
 } from "@/features/payment/queries"
+import { confirmAction } from "@/lib/confirm"
 import { errorMessage } from "@/lib/errors"
 import { isValidEmail } from "@/lib/validation"
+import { colors, spacing, typography } from "@/theme/tokens"
+import { Ionicons } from "@expo/vector-icons"
 import { router, useFocusEffect } from "expo-router"
 import { useCallback, useState } from "react"
 import { StyleSheet, Text, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
-import { colors, spacing, typography } from "@/theme/tokens"
 
 const GSM_PATTERN = /^\+?[0-9]{10,15}$/
 
+function formatCardNumber(value: string): string {
+	return value
+		.replace(/\D/g, "")
+		.slice(0, 19)
+		.replace(/(\d{4})(?=\d)/g, "$1 ")
+}
+
 export default function CardsScreen() {
 	const buyerQuery = useBuyer()
-	const cardsQuery = useCards(Boolean(buyerQuery.data))
+	const buyer = buyerQuery.data
+	const cardsQuery = useCards(Boolean(buyer))
 	const saveBuyer = useSaveBuyer()
 	const addCard = useAddCard()
 	const setDefault = useSetDefaultCard()
@@ -48,12 +60,15 @@ export default function CardsScreen() {
 
 	const refetchBuyer = buyerQuery.refetch
 	const refetchCards = cardsQuery.refetch
+	const hasBuyer = Boolean(buyer)
 
 	useFocusEffect(
 		useCallback(() => {
 			void refetchBuyer()
-			void refetchCards()
-		}, [refetchBuyer, refetchCards])
+			if (hasBuyer) {
+				void refetchCards()
+			}
+		}, [refetchBuyer, refetchCards, hasBuyer])
 	)
 
 	function goBack() {
@@ -147,119 +162,166 @@ export default function CardsScreen() {
 		)
 	}
 
-	const buyer = buyerQuery.data
+	async function confirmDeleteCard(cardId: string) {
+		const confirmed = await confirmAction(
+			"Delete card",
+			"Remove this card from your account?",
+			"Delete",
+			true
+		)
+
+		if (!confirmed) {
+			return
+		}
+
+		setError(null)
+		deleteCard.mutate(cardId, {
+			onError: (mutationError) => setError(errorMessage(mutationError))
+		})
+	}
 
 	return (
 		<SafeAreaView style={styles.safeArea} edges={["top"]}>
 			<View style={styles.header}>
-				<Button title="Back" variant="ghost" onPress={goBack} />
+				<BackButton onPress={goBack} />
 			</View>
 
 			<KeyboardScreen contentContainerStyle={styles.container}>
+				<View style={styles.titleBlock}>
 					<Text style={styles.title}>Cards & buyer</Text>
 					<Text style={styles.subtitle}>
 						Payments are charged automatically to your default card when a trip
 						completes.
 					</Text>
+				</View>
 
-					{error ? <Text style={styles.error}>{error}</Text> : null}
-					{success ? <Text style={styles.success}>{success}</Text> : null}
+				{error ? <Notice message={error} /> : null}
+				{success ? <Notice tone="success" message={success} /> : null}
 
-					{buyerQuery.isLoading ? (
-						<LoadingState message="Loading buyer profile…" />
-					) : buyerQuery.isError ? (
-						<ErrorState
-							message={errorMessage(buyerQuery.error)}
-							onRetry={() => buyerQuery.refetch()}
-						/>
-					) : buyer ? (
-						<>
-							<Card>
+				{buyerQuery.isLoading ? (
+					<LoadingState message="Loading buyer profile…" />
+				) : buyerQuery.isError ? (
+					<ErrorState
+						message={errorMessage(buyerQuery.error)}
+						onRetry={() => buyerQuery.refetch()}
+					/>
+				) : buyer ? (
+					<>
+						<Card>
+							<View style={styles.cardHeader}>
+								<View style={styles.iconCircle}>
+									<Ionicons name="person-outline" size={18} color={colors.text} />
+								</View>
 								<Text style={styles.cardTitle}>Buyer profile</Text>
-								<View style={styles.row}>
-									<Text style={styles.label}>Name</Text>
-									<Text style={styles.value}>
-										{buyer.name} {buyer.surname}
-									</Text>
-								</View>
-								<View style={styles.row}>
-									<Text style={styles.label}>Email</Text>
-									<Text style={styles.value}>{buyer.email}</Text>
-								</View>
-								{buyer.gsmNumber ? (
-									<View style={styles.row}>
-										<Text style={styles.label}>GSM</Text>
-										<Text style={styles.value}>{buyer.gsmNumber}</Text>
-									</View>
-								) : null}
-							</Card>
-
-							<Card>
-								<Text style={styles.cardTitle}>Add card</Text>
-								<TextField
-									placeholder="Card alias"
-									value={cardAlias}
-									onChangeText={setCardAlias}
-								/>
-								<TextField
-									placeholder="Card holder"
-									value={cardHolderName}
-									onChangeText={setCardHolderName}
-								/>
-								<TextField
-									placeholder="Card number"
-									value={cardNumber}
-									onChangeText={setCardNumber}
-									keyboardType="number-pad"
-								/>
-								<View style={styles.rowInputs}>
-									<TextField
-										style={styles.flex}
-										placeholder="Expiry month"
-										value={expireMonth}
-										onChangeText={setExpireMonth}
-										keyboardType="number-pad"
-									/>
-									<TextField
-										style={styles.flex}
-										placeholder="Expiry year"
-										value={expireYear}
-										onChangeText={setExpireYear}
-										keyboardType="number-pad"
-									/>
-								</View>
-								<Button
-									title="Add card"
-									onPress={submitCard}
-									loading={addCard.isPending}
-								/>
-								<Text style={styles.hint}>
-									New cards become the default automatically. Use “Set default”
-									to switch later.
+							</View>
+							<View style={styles.row}>
+								<Text style={styles.label}>Name</Text>
+								<Text style={styles.value}>
+									{buyer.name} {buyer.surname}
 								</Text>
-							</Card>
+							</View>
+							<View style={styles.row}>
+								<Text style={styles.label}>Email</Text>
+								<Text style={styles.value}>{buyer.email}</Text>
+							</View>
+							{buyer.gsmNumber ? (
+								<View style={styles.row}>
+									<Text style={styles.label}>GSM</Text>
+									<Text style={styles.value}>{buyer.gsmNumber}</Text>
+								</View>
+							) : null}
+						</Card>
 
-							{cardsQuery.isLoading ? (
-								<LoadingState message="Loading cards…" />
-							) : cardsQuery.isError ? (
-								<ErrorState
-									message={errorMessage(cardsQuery.error)}
-									onRetry={() => cardsQuery.refetch()}
+						<Card>
+							<Text style={styles.cardTitle}>Add card</Text>
+							<TextField
+								label="Card alias"
+								placeholder="Personal"
+								value={cardAlias}
+								onChangeText={setCardAlias}
+							/>
+							<TextField
+								label="Card holder"
+								placeholder="Name on card"
+								value={cardHolderName}
+								onChangeText={setCardHolderName}
+								autoCapitalize="characters"
+							/>
+							<TextField
+								label="Card number"
+								placeholder="0000 0000 0000 0000"
+								value={cardNumber}
+								onChangeText={(value) => setCardNumber(formatCardNumber(value))}
+								keyboardType="number-pad"
+							/>
+							<View style={styles.rowInputs}>
+								<TextField
+									containerStyle={styles.flex}
+									label="Month"
+									placeholder="MM"
+									value={expireMonth}
+									onChangeText={setExpireMonth}
+									keyboardType="number-pad"
+									maxLength={2}
 								/>
-							) : cardsQuery.data?.length ? (
-								cardsQuery.data.map((card) => (
-									<Card key={card.id}>
-										<View style={styles.row}>
-											<Text style={styles.cardTitle}>•••• {card.lastFour}</Text>
-											<Text style={styles.value}>
-												{card.isDefault ? "Default" : ""}
-											</Text>
+								<TextField
+									containerStyle={styles.flex}
+									label="Year"
+									placeholder="YYYY"
+									value={expireYear}
+									onChangeText={setExpireYear}
+									keyboardType="number-pad"
+									maxLength={4}
+								/>
+							</View>
+							<Button
+								title="Add card"
+								icon="add-outline"
+								onPress={submitCard}
+								loading={addCard.isPending}
+							/>
+							<Text style={styles.hint}>
+								New cards become the default automatically. Use “Set default” to
+								switch later.
+							</Text>
+						</Card>
+
+						{cardsQuery.isLoading ? (
+							<LoadingState message="Loading cards…" />
+						) : cardsQuery.isError ? (
+							<ErrorState
+								message={errorMessage(cardsQuery.error)}
+								onRetry={() => cardsQuery.refetch()}
+							/>
+						) : cardsQuery.data?.length ? (
+							cardsQuery.data.map((card) => (
+								<Card key={card.id}>
+									<View style={styles.cardHeader}>
+										<View style={styles.iconCircle}>
+											<Ionicons
+												name="card-outline"
+												size={18}
+												color={colors.text}
+											/>
 										</View>
-										<Text style={styles.muted}>{card.alias}</Text>
+										<View style={styles.cardIdentity}>
+											<Text style={styles.cardTitle}>•••• {card.lastFour}</Text>
+											<Text style={styles.muted}>{card.alias}</Text>
+										</View>
+										{card.isDefault ? (
+											<View style={styles.defaultBadge}>
+												<Text style={styles.defaultText}>Default</Text>
+											</View>
+										) : null}
+									</View>
+									<View style={styles.cardActions}>
 										{!card.isDefault ? (
 											<Button
 												title="Set default"
 												variant="secondary"
+												size="sm"
+												style={styles.flex}
+												loading={setDefault.isPending && setDefault.variables === card.id}
 												onPress={() =>
 													setDefault.mutate(card.id, {
 														onError: (mutationError) =>
@@ -269,82 +331,92 @@ export default function CardsScreen() {
 											/>
 										) : null}
 										<Button
-											title="Delete card"
+											title="Delete"
 											variant="secondary"
-											onPress={() =>
-												deleteCard.mutate(card.id, {
-													onError: (mutationError) =>
-														setError(errorMessage(mutationError))
-												})
-											}
+											size="sm"
+											style={styles.flex}
+											loading={deleteCard.isPending && deleteCard.variables === card.id}
+											onPress={() => {
+												void confirmDeleteCard(card.id)
+											}}
 										/>
-									</Card>
-								))
-							) : (
-								<EmptyState
-									icon="card-outline"
-									title="No cards"
-									message="Add a card before requesting a paid ride."
-								/>
-							)}
-						</>
-					) : (
-						<Card>
-							<Text style={styles.cardTitle}>Buyer profile required</Text>
-							<Text style={styles.muted}>
-								Add your billing details before adding a card.
-							</Text>
-							<TextField
-								placeholder="Name"
-								value={buyerName}
-								onChangeText={setBuyerName}
+									</View>
+								</Card>
+							))
+						) : (
+							<EmptyState
+								icon="card-outline"
+								title="No cards"
+								message="Add a card before requesting a paid ride."
 							/>
-							<TextField
-								placeholder="Surname"
-								value={buyerSurname}
-								onChangeText={setBuyerSurname}
-							/>
-							<TextField
-								placeholder="Identity number"
-								value={identityNumber}
-								onChangeText={setIdentityNumber}
-								keyboardType="number-pad"
-							/>
-							<TextField
-								placeholder="Email"
-								value={buyerEmail}
-								onChangeText={setBuyerEmail}
-								keyboardType="email-address"
-								autoCapitalize="none"
-							/>
-							<TextField
-								placeholder="GSM number (optional)"
-								value={gsmNumber}
-								onChangeText={setGsmNumber}
-								keyboardType="phone-pad"
-							/>
-							<TextField
-								placeholder="City"
-								value={city}
-								onChangeText={setCity}
-							/>
-							<TextField
-								placeholder="Country"
-								value={country}
-								onChangeText={setCountry}
-							/>
-							<TextField
-								placeholder="Registration address"
-								value={registrationAddress}
-								onChangeText={setRegistrationAddress}
-							/>
-							<Button
-								title="Save buyer profile"
-								onPress={submitBuyer}
-								loading={saveBuyer.isPending}
-							/>
-						</Card>
-					)}
+						)}
+					</>
+				) : (
+					<Card>
+						<Text style={styles.cardTitle}>Buyer profile required</Text>
+						<Text style={styles.hint}>
+							Add your billing details before adding a card.
+						</Text>
+						<TextField
+							label="Name"
+							placeholder="Name"
+							value={buyerName}
+							onChangeText={setBuyerName}
+						/>
+						<TextField
+							label="Surname"
+							placeholder="Surname"
+							value={buyerSurname}
+							onChangeText={setBuyerSurname}
+						/>
+						<TextField
+							label="Identity number"
+							placeholder="Identity number"
+							value={identityNumber}
+							onChangeText={setIdentityNumber}
+							keyboardType="number-pad"
+						/>
+						<TextField
+							label="Email"
+							placeholder="you@example.com"
+							value={buyerEmail}
+							onChangeText={setBuyerEmail}
+							keyboardType="email-address"
+							autoCapitalize="none"
+						/>
+						<TextField
+							label="GSM number (optional)"
+							placeholder="+90 555 000 00 00"
+							value={gsmNumber}
+							onChangeText={setGsmNumber}
+							keyboardType="phone-pad"
+						/>
+						<TextField
+							label="City"
+							placeholder="City"
+							value={city}
+							onChangeText={setCity}
+						/>
+						<TextField
+							label="Country"
+							placeholder="Country"
+							value={country}
+							onChangeText={setCountry}
+						/>
+						<TextField
+							label="Registration address"
+							placeholder="Registration address"
+							value={registrationAddress}
+							onChangeText={setRegistrationAddress}
+							multiline
+						/>
+						<Button
+							title="Save buyer profile"
+							onPress={submitBuyer}
+							loading={saveBuyer.isPending}
+						/>
+					</Card>
+				)}
 			</KeyboardScreen>
 		</SafeAreaView>
 	)
@@ -356,7 +428,7 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.background
 	},
 	header: {
-		paddingHorizontal: spacing.md,
+		paddingHorizontal: spacing.xxl,
 		paddingTop: spacing.xs
 	},
 	container: {
@@ -364,16 +436,36 @@ const styles = StyleSheet.create({
 		gap: spacing.lg,
 		paddingBottom: 48
 	},
+	titleBlock: {
+		gap: spacing.xs
+	},
 	title: {
 		fontSize: typography.title,
 		fontWeight: "700",
+		letterSpacing: -0.5,
 		color: colors.text
 	},
 	subtitle: {
 		fontSize: typography.body,
-		lineHeight: 21,
-		color: colors.muted,
-		marginTop: -spacing.sm
+		lineHeight: 22,
+		color: colors.muted
+	},
+	cardHeader: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: spacing.md
+	},
+	cardIdentity: {
+		flex: 1,
+		gap: 2
+	},
+	iconCircle: {
+		width: 36,
+		height: 36,
+		borderRadius: 18,
+		backgroundColor: colors.surfaceMuted,
+		alignItems: "center",
+		justifyContent: "center"
 	},
 	cardTitle: {
 		fontSize: typography.heading,
@@ -388,15 +480,17 @@ const styles = StyleSheet.create({
 	},
 	label: {
 		fontSize: typography.label,
-		color: colors.subtle
+		color: colors.muted
 	},
 	value: {
-		fontSize: typography.body,
+		flex: 1,
+		textAlign: "right",
+		fontSize: typography.label,
 		fontWeight: "600",
 		color: colors.text
 	},
 	muted: {
-		fontSize: typography.body,
+		fontSize: typography.label,
 		color: colors.muted
 	},
 	hint: {
@@ -411,12 +505,20 @@ const styles = StyleSheet.create({
 	flex: {
 		flex: 1
 	},
-	error: {
-		color: colors.danger,
-		fontSize: typography.body
+	defaultBadge: {
+		paddingHorizontal: spacing.sm,
+		paddingVertical: spacing.xs,
+		borderRadius: 999,
+		backgroundColor: colors.surfaceMuted
 	},
-	success: {
-		color: colors.success,
-		fontSize: typography.body
+	defaultText: {
+		fontSize: typography.caption,
+		fontWeight: "700",
+		color: colors.text
+	},
+	cardActions: {
+		flexDirection: "row",
+		gap: spacing.sm,
+		marginTop: spacing.xs
 	}
 })

@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: Rydr API
+  title: rydr API
   version: 1.0.0
   description: |
     OpenAPI description of the HTTP API documented in API.md. Import this file into Postman and choose **Postman Collection**.

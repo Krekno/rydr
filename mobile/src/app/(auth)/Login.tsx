@@ -1,18 +1,17 @@
+import { Button } from "@/components/ui/Button"
 import { KeyboardScreen } from "@/components/ui/KeyboardScreen"
+import { Notice } from "@/components/ui/Notice"
+import { TextField } from "@/components/ui/TextField"
 import { useSession } from "@/contexts/SessionContext"
 import api from "@/lib/api"
 import { errorMessage } from "@/lib/errors"
 import { isValidEmail } from "@/lib/validation"
+import { colors, spacing, typography } from "@/theme/tokens"
 import type { AuthResponse } from "@/types/auth"
+import { Ionicons } from "@expo/vector-icons"
 import { Link } from "expo-router"
 import { useState } from "react"
-import {
-	ActivityIndicator,
-	Pressable,
-	StyleSheet,
-	Text,
-	TextInput
-} from "react-native"
+import { Pressable, StyleSheet, Text, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
 export default function LoginScreen() {
@@ -20,6 +19,7 @@ export default function LoginScreen() {
 
 	const [email, setEmail] = useState("")
 	const [password, setPassword] = useState("")
+	const [showPassword, setShowPassword] = useState(false)
 	const [loading, setLoading] = useState(false)
 	const [error, setError] = useState<string | null>(null)
 
@@ -54,47 +54,53 @@ export default function LoginScreen() {
 	return (
 		<SafeAreaView style={styles.safeArea}>
 			<KeyboardScreen contentContainerStyle={styles.container}>
-				<Text style={styles.eyebrow}>RYDR</Text>
+				<Text style={styles.brand}>rydr</Text>
 				<Text style={styles.title}>Welcome back.</Text>
 				<Text style={styles.subtitle}>Sign in to request or drive a ride.</Text>
 
-				{error ? <Text style={styles.error}>{error}</Text> : null}
+				<View style={styles.form}>
+					{error ? <Notice message={error} /> : null}
 
-				<TextInput
-					style={styles.input}
-					placeholder="Email address"
-					value={email}
-					onChangeText={setEmail}
-					keyboardType="email-address"
-					autoCapitalize="none"
-					autoComplete="email"
-					textContentType="emailAddress"
-				/>
+					<TextField
+						label="Email"
+						placeholder="you@example.com"
+						value={email}
+						onChangeText={setEmail}
+						keyboardType="email-address"
+						autoCapitalize="none"
+						autoComplete="email"
+						textContentType="emailAddress"
+					/>
 
-				<TextInput
-					style={styles.input}
-					placeholder="Password"
-					value={password}
-					onChangeText={setPassword}
-					secureTextEntry
-					autoComplete="current-password"
-					textContentType="password"
-				/>
+					<TextField
+						label="Password"
+						placeholder="Your password"
+						value={password}
+						onChangeText={setPassword}
+						secureTextEntry={!showPassword}
+						autoComplete="current-password"
+						textContentType="password"
+						trailing={
+							<Pressable
+								accessibilityRole="button"
+								accessibilityLabel={showPassword ? "Hide password" : "Show password"}
+								hitSlop={8}
+								onPress={() => setShowPassword((visible) => !visible)}
+							>
+								<Ionicons
+									name={showPassword ? "eye-off-outline" : "eye-outline"}
+									size={20}
+									color={colors.muted}
+								/>
+							</Pressable>
+						}
+					/>
 
-				<Pressable
-					style={[styles.button, loading && styles.buttonDisabled]}
-					onPress={handleLogin}
-					disabled={loading}
-				>
-					{loading ? (
-						<ActivityIndicator color="#fff" />
-					) : (
-						<Text style={styles.buttonText}>Sign in</Text>
-					)}
-				</Pressable>
+					<Button title="Sign in" onPress={handleLogin} loading={loading} />
+				</View>
 
 				<Link href="/register" style={styles.link}>
-					Don&apos;t have an account? Register
+					New to rydr? Create an account
 				</Link>
 			</KeyboardScreen>
 		</SafeAreaView>
@@ -104,66 +110,41 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
 	safeArea: {
 		flex: 1,
-		backgroundColor: "#fff"
+		backgroundColor: colors.background
 	},
 	container: {
 		flexGrow: 1,
-		padding: 24,
+		padding: spacing.xxl,
 		justifyContent: "center"
 	},
-	eyebrow: {
-		fontSize: 12,
-		fontWeight: "700",
-		letterSpacing: 2,
-		color: "#208AEF",
-		marginBottom: 10
+	brand: {
+		fontSize: 22,
+		fontWeight: "800",
+		letterSpacing: -0.6,
+		color: colors.text,
+		marginBottom: spacing.xl
 	},
 	title: {
-		fontSize: 34,
+		fontSize: typography.title,
 		fontWeight: "700",
-		color: "#111",
-		marginBottom: 8
+		letterSpacing: -0.5,
+		color: colors.text,
+		marginBottom: spacing.xs
 	},
 	subtitle: {
-		fontSize: 16,
-		color: "#5C6270",
-		marginBottom: 28
+		fontSize: typography.body,
+		lineHeight: 22,
+		color: colors.muted,
+		marginBottom: spacing.xxl
 	},
-	input: {
-		borderWidth: 1,
-		borderColor: "#DDE1E7",
-		borderRadius: 12,
-		paddingHorizontal: 16,
-		paddingVertical: 15,
-		marginBottom: 14,
-		fontSize: 16,
-		backgroundColor: "#FBFCFD"
-	},
-	button: {
-		backgroundColor: "#111",
-		paddingVertical: 17,
-		borderRadius: 12,
-		alignItems: "center",
-		marginTop: 6
-	},
-	buttonDisabled: {
-		opacity: 0.6
-	},
-	buttonText: {
-		color: "#fff",
-		fontSize: 16,
-		fontWeight: "600"
+	form: {
+		gap: spacing.lg
 	},
 	link: {
-		marginTop: 24,
+		marginTop: spacing.xl,
 		textAlign: "center",
-		fontSize: 15,
-		color: "#208AEF"
-	},
-	error: {
-		color: "#C62828",
 		fontSize: 14,
-		lineHeight: 20,
-		marginBottom: 16
+		fontWeight: "600",
+		color: colors.text
 	}
 })

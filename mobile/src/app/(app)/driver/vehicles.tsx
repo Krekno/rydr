@@ -1,16 +1,19 @@
+import { BackButton } from "@/components/ui/BackButton"
 import { Button } from "@/components/ui/Button"
 import { Card } from "@/components/ui/Card"
 import { KeyboardScreen } from "@/components/ui/KeyboardScreen"
+import { Notice } from "@/components/ui/Notice"
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/StateView"
 import { TextField } from "@/components/ui/TextField"
 import { addVehicle, deleteVehicle, getVehicles } from "@/features/driver/api"
 import { errorMessage } from "@/lib/errors"
+import { colors, spacing, typography } from "@/theme/tokens"
+import { Ionicons } from "@expo/vector-icons"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { router, useFocusEffect } from "expo-router"
 import { useCallback, useState } from "react"
 import { StyleSheet, Text, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
-import { colors, spacing, typography } from "@/theme/tokens"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 const VEHICLES_KEY = ["driver", "vehicles"] as const
 
@@ -93,73 +96,110 @@ export default function VehiclesScreen() {
 	return (
 		<SafeAreaView style={styles.safeArea} edges={["top"]}>
 			<View style={styles.header}>
-				<Button title="Back" variant="ghost" onPress={goBack} />
+				<BackButton onPress={goBack} />
 			</View>
 
 			<KeyboardScreen contentContainerStyle={styles.container}>
+				<View style={styles.titleBlock}>
 					<Text style={styles.title}>Vehicles</Text>
-					<Text style={styles.subtitle}>Manage the cars linked to your driver account.</Text>
+					<Text style={styles.subtitle}>
+						Manage the cars linked to your driver account.
+					</Text>
+				</View>
 
-					{error ? <Text style={styles.error}>{error}</Text> : null}
+				{error ? <Notice message={error} /> : null}
 
-					<Card>
-						<Text style={styles.cardTitle}>Add vehicle</Text>
-						<TextField placeholder="Make" value={make} onChangeText={setMake} />
-						<TextField placeholder="Model" value={model} onChangeText={setModel} />
+				<Card>
+					<Text style={styles.cardTitle}>Add vehicle</Text>
+					<View style={styles.row}>
 						<TextField
-							placeholder="Year"
+							containerStyle={styles.flex}
+							label="Make"
+							placeholder="Toyota"
+							value={make}
+							onChangeText={setMake}
+						/>
+						<TextField
+							containerStyle={styles.flex}
+							label="Model"
+							placeholder="Corolla"
+							value={model}
+							onChangeText={setModel}
+						/>
+					</View>
+					<View style={styles.row}>
+						<TextField
+							containerStyle={styles.flex}
+							label="Year"
+							placeholder="2022"
 							value={year}
 							onChangeText={setYear}
 							keyboardType="number-pad"
+							maxLength={4}
 						/>
-						<TextField placeholder="Color" value={color} onChangeText={setColor} />
 						<TextField
-							placeholder="License plate"
-							value={licensePlate}
-							onChangeText={setLicensePlate}
-							autoCapitalize="characters"
+							containerStyle={styles.flex}
+							label="Color"
+							placeholder="White"
+							value={color}
+							onChangeText={setColor}
 						/>
-						<Button
-							title="Add vehicle"
-							onPress={submit}
-							loading={add.isPending}
-						/>
-					</Card>
+					</View>
+					<TextField
+						label="License plate"
+						placeholder="34 ABC 123"
+						value={licensePlate}
+						onChangeText={setLicensePlate}
+						autoCapitalize="characters"
+					/>
+					<Button
+						title="Add vehicle"
+						icon="add-outline"
+						onPress={submit}
+						loading={add.isPending}
+					/>
+				</Card>
 
-					{vehiclesQuery.isLoading ? (
-						<LoadingState message="Loading vehicles…" />
-					) : vehiclesQuery.isError ? (
-						<ErrorState
-							message={errorMessage(vehiclesQuery.error)}
-							onRetry={() => vehiclesQuery.refetch()}
-						/>
-					) : vehiclesQuery.data?.length ? (
-						vehiclesQuery.data.map((vehicle) => (
-							<Card key={vehicle.id}>
-								<View style={styles.row}>
+				{vehiclesQuery.isLoading ? (
+					<LoadingState message="Loading vehicles…" />
+				) : vehiclesQuery.isError ? (
+					<ErrorState
+						message={errorMessage(vehiclesQuery.error)}
+						onRetry={() => vehiclesQuery.refetch()}
+					/>
+				) : vehiclesQuery.data?.length ? (
+					vehiclesQuery.data.map((vehicle) => (
+						<Card key={vehicle.id}>
+							<View style={styles.vehicleHeader}>
+								<View style={styles.iconCircle}>
+									<Ionicons name="car-outline" size={18} color={colors.text} />
+								</View>
+								<View style={styles.vehicleText}>
 									<Text style={styles.cardTitle}>
 										{vehicle.make} {vehicle.model}
 									</Text>
-									<Text style={styles.value}>{vehicle.year}</Text>
+									<Text style={styles.muted}>
+										{vehicle.year} · {vehicle.color}
+									</Text>
 								</View>
-								<Text style={styles.muted}>
-									{vehicle.color} · {vehicle.licensePlate}
-								</Text>
-								<Button
-									title="Delete"
-									variant="secondary"
-									onPress={() => remove.mutate(vehicle.id)}
-									loading={remove.isPending}
-								/>
-							</Card>
-						))
-					) : (
-						<EmptyState
-							icon="car-outline"
-							title="No vehicles"
-							message="Add a vehicle before going online."
-						/>
-					)}
+								<Text style={styles.plate}>{vehicle.licensePlate}</Text>
+							</View>
+							<Button
+								title="Delete vehicle"
+								variant="secondary"
+								size="sm"
+								loading={remove.isPending && remove.variables === vehicle.id}
+								onPress={() => remove.mutate(vehicle.id)}
+							/>
+						</Card>
+					))
+				) : (
+					<EmptyState
+						icon="car-outline"
+						title="No vehicles"
+						message="Add a vehicle before going online."
+					/>
+				)}
 			</KeyboardScreen>
 		</SafeAreaView>
 	)
@@ -171,7 +211,7 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.background
 	},
 	header: {
-		paddingHorizontal: spacing.md,
+		paddingHorizontal: spacing.xxl,
 		paddingTop: spacing.xs
 	},
 	container: {
@@ -179,15 +219,19 @@ const styles = StyleSheet.create({
 		gap: spacing.lg,
 		paddingBottom: 48
 	},
+	titleBlock: {
+		gap: spacing.xs
+	},
 	title: {
 		fontSize: typography.title,
 		fontWeight: "700",
+		letterSpacing: -0.5,
 		color: colors.text
 	},
 	subtitle: {
 		fontSize: typography.body,
-		color: colors.muted,
-		marginTop: -spacing.sm
+		lineHeight: 22,
+		color: colors.muted
 	},
 	cardTitle: {
 		fontSize: typography.heading,
@@ -196,20 +240,36 @@ const styles = StyleSheet.create({
 	},
 	row: {
 		flexDirection: "row",
-		justifyContent: "space-between",
-		alignItems: "center"
+		gap: spacing.sm
 	},
-	value: {
-		fontSize: typography.body,
-		fontWeight: "600",
-		color: colors.text
+	flex: {
+		flex: 1
+	},
+	vehicleHeader: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: spacing.md
+	},
+	iconCircle: {
+		width: 36,
+		height: 36,
+		borderRadius: 18,
+		backgroundColor: colors.surfaceMuted,
+		alignItems: "center",
+		justifyContent: "center"
+	},
+	vehicleText: {
+		flex: 1,
+		gap: 2
 	},
 	muted: {
-		fontSize: typography.body,
+		fontSize: typography.label,
 		color: colors.muted
 	},
-	error: {
-		color: colors.danger,
-		fontSize: typography.body
+	plate: {
+		fontSize: typography.label,
+		fontWeight: "700",
+		color: colors.text,
+		letterSpacing: 0.5
 	}
 })

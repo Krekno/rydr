@@ -1,6 +1,6 @@
-# Rydr Mobile
+# rydr mobile
 
-Rider and driver app for Rydr, built with **Expo SDK 58**, **React Native 0.88**, **TypeScript**, and **Expo Router**.
+Rider and driver app for rydr, built with **Expo SDK 58**, **React Native 0.88**, **TypeScript**, and **Expo Router**.
 
 ## Current status
 
@@ -50,7 +50,7 @@ The app is **Expo Go compatible** until MapLibre/background location are added.
 - Node.js 20+
 - npm
 - Expo Go on a phone
-- Rydr backend running on the same network
+- rydr backend running on the same network
 
 ## Setup
 
@@ -149,7 +149,7 @@ Trip topics verify that the caller is the trip customer or assigned driver.
 - maximum 1 request/second
 - 800 ms input debounce
 - 5-minute cache
-- `User-Agent: Rydr/1.0`
+- `User-Agent: rydr/1.0`
 - “© OpenStreetMap contributors”
 
 Public Nominatim is suitable for development. For production volume, use a proxy or self-hosted instance.

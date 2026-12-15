@@ -1,4 +1,7 @@
+import { Button } from "@/components/ui/Button"
 import { KeyboardScreen } from "@/components/ui/KeyboardScreen"
+import { Notice } from "@/components/ui/Notice"
+import { TextField } from "@/components/ui/TextField"
 import { useSession } from "@/contexts/SessionContext"
 import api from "@/lib/api"
 import { errorMessage } from "@/lib/errors"
@@ -8,17 +11,12 @@ import {
 	isValidPassword,
 	isValidPhoneNumber
 } from "@/lib/validation"
+import { colors, spacing, typography } from "@/theme/tokens"
 import type { AuthResponse } from "@/types/auth"
+import { Ionicons } from "@expo/vector-icons"
 import { Link } from "expo-router"
 import { useState } from "react"
-import {
-	ActivityIndicator,
-	Pressable,
-	StyleSheet,
-	Text,
-	TextInput,
-	View
-} from "react-native"
+import { Pressable, StyleSheet, Text, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
 export default function RegisterScreen() {
@@ -30,6 +28,7 @@ export default function RegisterScreen() {
 	const [password, setPassword] = useState("")
 	const [countryCode, setCountryCode] = useState("+90")
 	const [phoneNumber, setPhoneNumber] = useState("")
+	const [showPassword, setShowPassword] = useState(false)
 	const [loading, setLoading] = useState(false)
 	const [error, setError] = useState<string | null>(null)
 
@@ -83,23 +82,26 @@ export default function RegisterScreen() {
 	return (
 		<SafeAreaView style={styles.safeArea}>
 			<KeyboardScreen contentContainerStyle={styles.container}>
-					<Text style={styles.eyebrow}>RYDR</Text>
-					<Text style={styles.title}>Create an account.</Text>
-					<Text style={styles.subtitle}>Ride now, drive later.</Text>
+				<Text style={styles.brand}>rydr</Text>
+				<Text style={styles.title}>Create an account.</Text>
+				<Text style={styles.subtitle}>Ride now, drive later.</Text>
 
-					{error ? <Text style={styles.error}>{error}</Text> : null}
+				<View style={styles.form}>
+					{error ? <Notice message={error} /> : null}
 
 					<View style={styles.row}>
-						<TextInput
-							style={[styles.input, styles.half]}
+						<TextField
+							containerStyle={styles.half}
+							label="First name"
 							placeholder="First name"
 							value={firstName}
 							onChangeText={setFirstName}
 							autoCapitalize="words"
 							textContentType="givenName"
 						/>
-						<TextInput
-							style={[styles.input, styles.half]}
+						<TextField
+							containerStyle={styles.half}
+							label="Last name"
 							placeholder="Last name"
 							value={lastName}
 							onChangeText={setLastName}
@@ -108,9 +110,9 @@ export default function RegisterScreen() {
 						/>
 					</View>
 
-					<TextInput
-						style={styles.input}
-						placeholder="Email address"
+					<TextField
+						label="Email"
+						placeholder="you@example.com"
 						value={email}
 						onChangeText={setEmail}
 						keyboardType="email-address"
@@ -119,27 +121,43 @@ export default function RegisterScreen() {
 						textContentType="emailAddress"
 					/>
 
-					<TextInput
-						style={styles.input}
-						placeholder="Password (8–72 characters)"
+					<TextField
+						label="Password"
+						placeholder="8–72 characters"
 						value={password}
 						onChangeText={setPassword}
-						secureTextEntry
+						secureTextEntry={!showPassword}
 						autoComplete="new-password"
 						textContentType="newPassword"
+						trailing={
+							<Pressable
+								accessibilityRole="button"
+								accessibilityLabel={showPassword ? "Hide password" : "Show password"}
+								hitSlop={8}
+								onPress={() => setShowPassword((visible) => !visible)}
+							>
+								<Ionicons
+									name={showPassword ? "eye-off-outline" : "eye-outline"}
+									size={20}
+									color={colors.muted}
+								/>
+							</Pressable>
+						}
 					/>
 
-					<View style={styles.phoneRow}>
-						<TextInput
-							style={[styles.input, styles.countryCode]}
+					<View style={styles.row}>
+						<TextField
+							containerStyle={styles.countryCode}
+							label="Code"
 							placeholder="+90"
 							value={countryCode}
 							onChangeText={setCountryCode}
 							keyboardType="phone-pad"
 						/>
-						<TextInput
-							style={[styles.input, styles.phoneNumber]}
-							placeholder="Phone number"
+						<TextField
+							containerStyle={styles.phoneNumber}
+							label="Phone number"
+							placeholder="555 000 00 00"
 							value={phoneNumber}
 							onChangeText={setPhoneNumber}
 							keyboardType="phone-pad"
@@ -147,21 +165,12 @@ export default function RegisterScreen() {
 						/>
 					</View>
 
-					<Pressable
-						style={[styles.button, loading && styles.buttonDisabled]}
-						onPress={handleRegister}
-						disabled={loading}
-					>
-						{loading ? (
-							<ActivityIndicator color="#fff" />
-						) : (
-							<Text style={styles.buttonText}>Register</Text>
-						)}
-					</Pressable>
+					<Button title="Create account" onPress={handleRegister} loading={loading} />
+				</View>
 
-					<Link href="/login" style={styles.link}>
-						Already have an account? Sign in
-					</Link>
+				<Link href="/login" style={styles.link}>
+					Already have an account? Sign in
+				</Link>
 			</KeyboardScreen>
 		</SafeAreaView>
 	)
@@ -170,51 +179,43 @@ export default function RegisterScreen() {
 const styles = StyleSheet.create({
 	safeArea: {
 		flex: 1,
-		backgroundColor: "#fff"
+		backgroundColor: colors.background
 	},
 	container: {
 		flexGrow: 1,
-		padding: 24,
-		justifyContent: "center"
+		padding: spacing.xxl,
+		justifyContent: "center",
+		paddingBottom: 48
 	},
-	eyebrow: {
-		fontSize: 12,
-		fontWeight: "700",
-		letterSpacing: 2,
-		color: "#208AEF",
-		marginBottom: 10
+	brand: {
+		fontSize: 22,
+		fontWeight: "800",
+		letterSpacing: -0.6,
+		color: colors.text,
+		marginBottom: spacing.xl
 	},
 	title: {
-		fontSize: 32,
+		fontSize: typography.title,
 		fontWeight: "700",
-		color: "#111",
-		marginBottom: 8
+		letterSpacing: -0.5,
+		color: colors.text,
+		marginBottom: spacing.xs
 	},
 	subtitle: {
-		fontSize: 16,
-		color: "#5C6270",
-		marginBottom: 24
+		fontSize: typography.body,
+		lineHeight: 22,
+		color: colors.muted,
+		marginBottom: spacing.xxl
 	},
-	input: {
-		borderWidth: 1,
-		borderColor: "#DDE1E7",
-		borderRadius: 12,
-		paddingHorizontal: 16,
-		paddingVertical: 15,
-		marginBottom: 14,
-		fontSize: 16,
-		backgroundColor: "#FBFCFD"
+	form: {
+		gap: spacing.lg
 	},
 	row: {
 		flexDirection: "row",
-		gap: 10
+		gap: spacing.sm
 	},
 	half: {
 		flex: 1
-	},
-	phoneRow: {
-		flexDirection: "row",
-		gap: 10
 	},
 	countryCode: {
 		width: 88
@@ -222,31 +223,11 @@ const styles = StyleSheet.create({
 	phoneNumber: {
 		flex: 1
 	},
-	button: {
-		backgroundColor: "#111",
-		paddingVertical: 17,
-		borderRadius: 12,
-		alignItems: "center",
-		marginTop: 6
-	},
-	buttonDisabled: {
-		opacity: 0.6
-	},
-	buttonText: {
-		color: "#fff",
-		fontSize: 16,
-		fontWeight: "600"
-	},
 	link: {
-		marginTop: 24,
+		marginTop: spacing.xl,
 		textAlign: "center",
-		fontSize: 15,
-		color: "#208AEF"
-	},
-	error: {
-		color: "#C62828",
 		fontSize: 14,
-		lineHeight: 20,
-		marginBottom: 16
+		fontWeight: "600",
+		color: colors.text
 	}
 })

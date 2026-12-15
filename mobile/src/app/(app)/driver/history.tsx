@@ -1,9 +1,11 @@
+import { BackButton } from "@/components/ui/BackButton"
 import { Button } from "@/components/ui/Button"
 import { Card } from "@/components/ui/Card"
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/StateView"
 import { StatusPill } from "@/components/ui/StatusPill"
 import { useDriverTripHistory } from "@/features/trips/queries"
 import { errorMessage } from "@/lib/errors"
+import { colors, spacing, typography } from "@/theme/tokens"
 import { router, useFocusEffect } from "expo-router"
 import { useCallback } from "react"
 import {
@@ -14,7 +16,6 @@ import {
 	View
 } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
-import { colors, spacing, typography } from "@/theme/tokens"
 
 function formatDate(value: string): string {
 	return new Date(value).toLocaleString(undefined, {
@@ -47,7 +48,7 @@ export default function DriverHistoryScreen() {
 	return (
 		<SafeAreaView style={styles.safeArea} edges={["top"]}>
 			<View style={styles.header}>
-				<Button title="Back" variant="ghost" onPress={goBack} />
+				<BackButton onPress={goBack} />
 			</View>
 
 			<View style={styles.titleBlock}>
@@ -67,12 +68,14 @@ export default function DriverHistoryScreen() {
 					data={trips}
 					keyExtractor={(trip) => trip.id}
 					contentContainerStyle={styles.list}
+					showsVerticalScrollIndicator={false}
 					refreshControl={
 						<RefreshControl
 							refreshing={history.isRefetching}
 							onRefresh={() => {
 								void refetchHistory()
 							}}
+							tintColor={colors.text}
 						/>
 					}
 					ListEmptyComponent={
@@ -91,9 +94,12 @@ export default function DriverHistoryScreen() {
 								</Text>
 							</View>
 							<Text style={styles.date}>{formatDate(item.createdAt)}</Text>
+							<Text style={styles.muted}>Trip {item.id.slice(0, 8)}</Text>
 							<Button
 								title="Open trip"
-								variant="ghost"
+								icon="arrow-forward"
+								variant="secondary"
+								size="sm"
 								onPress={() =>
 									router.push({
 										pathname: "/trip/[id]",
@@ -115,22 +121,24 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.background
 	},
 	header: {
-		paddingHorizontal: spacing.md,
+		paddingHorizontal: spacing.xxl,
 		paddingTop: spacing.xs
 	},
 	titleBlock: {
 		paddingHorizontal: spacing.xxl,
-		paddingBottom: spacing.sm
+		paddingTop: spacing.sm,
+		paddingBottom: spacing.sm,
+		gap: spacing.xs
 	},
 	title: {
 		fontSize: typography.title,
 		fontWeight: "700",
+		letterSpacing: -0.5,
 		color: colors.text
 	},
 	subtitle: {
 		fontSize: typography.body,
-		color: colors.muted,
-		marginTop: spacing.xs
+		color: colors.muted
 	},
 	list: {
 		padding: spacing.xxl,
@@ -150,5 +158,9 @@ const styles = StyleSheet.create({
 	date: {
 		fontSize: typography.label,
 		color: colors.subtle
+	},
+	muted: {
+		fontSize: typography.label,
+		color: colors.muted
 	}
 })

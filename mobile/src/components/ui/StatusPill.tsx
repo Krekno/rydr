@@ -3,8 +3,8 @@ import { StyleSheet, Text, View } from "react-native"
 import type { TripStatus } from "@/types/trip"
 
 const statusColors: Record<TripStatus | string, string> = {
-	REQUESTED: colors.accent,
-	DRIVER_ASSIGNED: colors.accent,
+	REQUESTED: colors.muted,
+	DRIVER_ASSIGNED: colors.text,
 	DRIVER_ARRIVED: colors.warning,
 	IN_PROGRESS: colors.warning,
 	COMPLETED: colors.success,
@@ -22,7 +22,7 @@ export function StatusPill({ status }: { status: TripStatus | string }) {
 	const color = statusColors[status] ?? colors.muted
 
 	return (
-		<View style={[styles.pill, { backgroundColor: `${color}18` }]}>
+		<View style={[styles.pill, { backgroundColor: `${color}14` }]}>
 			<View style={[styles.dot, { backgroundColor: color }]} />
 			<Text style={[styles.text, { color }]}>{status.replaceAll("_", " ")}</Text>
 		</View>

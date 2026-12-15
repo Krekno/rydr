@@ -1,6 +1,8 @@
+import { BackButton } from "@/components/ui/BackButton"
 import { Button } from "@/components/ui/Button"
 import { Card } from "@/components/ui/Card"
 import { KeyboardScreen } from "@/components/ui/KeyboardScreen"
+import { Notice } from "@/components/ui/Notice"
 import { ErrorState, LoadingState } from "@/components/ui/StateView"
 import { TextField } from "@/components/ui/TextField"
 import {
@@ -12,12 +14,12 @@ import {
 import type { Rating } from "@/features/ratings/types"
 import { useTrip } from "@/features/trips/queries"
 import { errorMessage } from "@/lib/errors"
+import { colors, spacing, typography } from "@/theme/tokens"
 import { Ionicons } from "@expo/vector-icons"
 import { router, useLocalSearchParams } from "expo-router"
 import { useState } from "react"
 import { Pressable, StyleSheet, Text, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
-import { colors, spacing, typography } from "@/theme/tokens"
 import type { Trip } from "@/types/trip"
 
 function ScorePicker({
@@ -35,12 +37,12 @@ function ScorePicker({
 					accessibilityRole="button"
 					accessibilityLabel={`${value} star${value === 1 ? "" : "s"}`}
 					onPress={() => onChange(value)}
-					style={styles.scoreButton}
+					style={({ pressed }) => [styles.scoreButton, pressed && styles.pressed]}
 				>
 					<Ionicons
 						name={value <= score ? "star" : "star-outline"}
-						size={30}
-						color={value <= score ? "#F5A623" : colors.subtle}
+						size={32}
+						color={value <= score ? colors.text : colors.subtle}
 					/>
 				</Pressable>
 			))}
@@ -109,14 +111,15 @@ function RatingForm({ trip, existing }: { trip: Trip; existing: Rating | undefin
 
 	return (
 		<>
-			{error ? <Text style={styles.error}>{error}</Text> : null}
-			{success ? <Text style={styles.success}>{success}</Text> : null}
+			{error ? <Notice message={error} /> : null}
+			{success ? <Notice tone="success" message={success} /> : null}
 
 			<Card>
 				<Text style={styles.cardTitle}>Your rating</Text>
 				<ScorePicker score={score} onChange={setScore} />
 				<TextField
-					placeholder="Comment (optional)"
+					label="Comment"
+					placeholder="Share a note about the ride (optional)"
 					value={comment}
 					onChangeText={setComment}
 					multiline
@@ -160,12 +163,14 @@ export default function RatingScreen() {
 	return (
 		<SafeAreaView style={styles.safeArea} edges={["top"]}>
 			<View style={styles.header}>
-				<Button title="Back" variant="ghost" onPress={goBack} />
+				<BackButton onPress={goBack} />
 			</View>
 
 			<KeyboardScreen contentContainerStyle={styles.container}>
-				<Text style={styles.title}>Rate your trip</Text>
-				<Text style={styles.subtitle}>Trip {tripId?.slice(0, 8)}</Text>
+				<View style={styles.titleBlock}>
+					<Text style={styles.title}>Rate your trip</Text>
+					<Text style={styles.subtitle}>Trip {tripId?.slice(0, 8)}</Text>
+				</View>
 
 				{tripQuery.isLoading || ratingsQuery.isLoading ? (
 					<LoadingState message="Loading trip…" />
@@ -204,7 +209,7 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.background
 	},
 	header: {
-		paddingHorizontal: spacing.md,
+		paddingHorizontal: spacing.xxl,
 		paddingTop: spacing.xs
 	},
 	container: {
@@ -212,15 +217,18 @@ const styles = StyleSheet.create({
 		gap: spacing.lg,
 		paddingBottom: 48
 	},
+	titleBlock: {
+		gap: spacing.xs
+	},
 	title: {
 		fontSize: typography.title,
 		fontWeight: "700",
+		letterSpacing: -0.5,
 		color: colors.text
 	},
 	subtitle: {
 		fontSize: typography.body,
-		color: colors.muted,
-		marginTop: -spacing.sm
+		color: colors.muted
 	},
 	cardTitle: {
 		fontSize: typography.heading,
@@ -240,16 +248,11 @@ const styles = StyleSheet.create({
 	scoreButton: {
 		padding: spacing.sm
 	},
+	pressed: {
+		opacity: 0.5
+	},
 	comment: {
-		minHeight: 90,
+		minHeight: 96,
 		textAlignVertical: "top"
-	},
-	error: {
-		color: colors.danger,
-		fontSize: typography.body
-	},
-	success: {
-		color: colors.success,
-		fontSize: typography.body
 	}
 })

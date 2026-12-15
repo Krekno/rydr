@@ -4,7 +4,7 @@ import { Platform } from "react-native"
 const NOMINATIM_BASE_URL = "https://nominatim.openstreetmap.org"
 const REQUEST_INTERVAL_MS = 1000
 const CACHE_TTL_MS = 5 * 60 * 1000
-const USER_AGENT = "Rydr/1.0"
+const USER_AGENT = "rydr/1.0"
 
 export const NOMINATIM_ATTRIBUTION = "© OpenStreetMap contributors"
 

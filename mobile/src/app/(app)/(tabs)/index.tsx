@@ -5,12 +5,12 @@ import { StatusPill } from "@/components/ui/StatusPill"
 import { useSession } from "@/contexts/SessionContext"
 import { useActiveTrip } from "@/features/trips/queries"
 import { errorMessage } from "@/lib/errors"
+import { colors, spacing, typography } from "@/theme/tokens"
 import { Ionicons } from "@expo/vector-icons"
 import { router, useFocusEffect } from "expo-router"
 import { useCallback } from "react"
-import { ScrollView, StyleSheet, Text, View } from "react-native"
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
-import { colors, spacing, typography } from "@/theme/tokens"
 
 export default function RideScreen() {
 	const { user } = useSession()
@@ -27,16 +27,28 @@ export default function RideScreen() {
 
 	return (
 		<SafeAreaView style={styles.safeArea} edges={["top"]}>
-			<ScrollView contentContainerStyle={styles.container}>
+			<ScrollView
+				contentContainerStyle={styles.container}
+				showsVerticalScrollIndicator={false}
+				refreshControl={
+					<RefreshControl
+						refreshing={activeTripQuery.isRefetching}
+						onRefresh={() => {
+							void refetchActiveTrip()
+						}}
+						tintColor={colors.text}
+					/>
+				}
+			>
 				<View style={styles.header}>
-					<View>
-						<Text style={styles.eyebrow}>RYDR</Text>
+					<View style={styles.headerText}>
+						<Text style={styles.brand}>rydr</Text>
 						<Text style={styles.title}>
 							{user ? `Hi, ${user.firstName}` : "Welcome"}
 						</Text>
 					</View>
 					<View style={styles.avatar}>
-						<Ionicons name="person" size={20} color="#fff" />
+						<Ionicons name="person" size={20} color={colors.primaryText} />
 					</View>
 				</View>
 
@@ -48,20 +60,24 @@ export default function RideScreen() {
 						onRetry={() => activeTripQuery.refetch()}
 					/>
 				) : trip ? (
-					<Card>
+					<Card style={styles.activeCard}>
 						<View style={styles.cardHeader}>
 							<Text style={styles.cardLabel}>ACTIVE TRIP</Text>
 							<StatusPill status={trip.status} />
 						</View>
 						<Text style={styles.cardTitle}>
-							{Number(trip.fare).toFixed(2)} {trip.status === "REQUESTED" ? "TRY estimate" : "TRY"}
+							{Number(trip.fare).toFixed(2)}{" "}
+							{trip.status === "REQUESTED" ? "TRY estimate" : "TRY"}
 						</Text>
 						<Text style={styles.cardBody}>
-							Trip {trip.id.slice(0, 8)} · {trip.pickupLatitude.toFixed(4)},{" "}
-							{trip.pickupLongitude.toFixed(4)}
+							Trip {trip.id.slice(0, 8)}
+						</Text>
+						<Text style={styles.coordinates}>
+							{trip.pickupLatitude.toFixed(4)}, {trip.pickupLongitude.toFixed(4)}
 						</Text>
 						<Button
 							title="View trip"
+							icon="arrow-forward"
 							onPress={() =>
 								router.push({
 									pathname: "/trip/[id]",
@@ -71,19 +87,21 @@ export default function RideScreen() {
 						/>
 					</Card>
 				) : (
-					<Card>
-						<Ionicons name="map-outline" size={28} color={colors.accent} />
+					<Card style={styles.emptyCard}>
+						<View style={styles.iconCircle}>
+							<Ionicons name="car-outline" size={26} color={colors.text} />
+						</View>
 						<Text style={styles.cardTitle}>Ready to ride?</Text>
 						<Text style={styles.cardBody}>
 							Use your location and search a destination to get a fare estimate.
 						</Text>
 						<Button
 							title="Request a ride"
+							icon="arrow-forward"
 							onPress={() => router.push("/booking")}
 						/>
 					</Card>
 				)}
-
 			</ScrollView>
 		</SafeAreaView>
 	)
@@ -96,24 +114,27 @@ const styles = StyleSheet.create({
 	},
 	container: {
 		padding: spacing.xxl,
-		gap: spacing.lg
+		gap: spacing.xl,
+		paddingBottom: 40
 	},
 	header: {
 		flexDirection: "row",
 		justifyContent: "space-between",
-		alignItems: "center",
-		marginBottom: spacing.sm
+		alignItems: "center"
 	},
-	eyebrow: {
-		fontSize: typography.caption,
-		fontWeight: "700",
-		letterSpacing: 2,
-		color: colors.accent,
-		marginBottom: spacing.xs
+	headerText: {
+		gap: spacing.xs
+	},
+	brand: {
+		fontSize: 16,
+		fontWeight: "800",
+		letterSpacing: -0.4,
+		color: colors.text
 	},
 	title: {
-		fontSize: 28,
+		fontSize: typography.title,
 		fontWeight: "700",
+		letterSpacing: -0.5,
 		color: colors.text
 	},
 	avatar: {
@@ -124,6 +145,13 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		justifyContent: "center"
 	},
+	activeCard: {
+		gap: spacing.md
+	},
+	emptyCard: {
+		paddingVertical: spacing.xxl,
+		gap: spacing.md
+	},
 	cardHeader: {
 		flexDirection: "row",
 		justifyContent: "space-between",
@@ -132,7 +160,7 @@ const styles = StyleSheet.create({
 	cardLabel: {
 		fontSize: 11,
 		fontWeight: "700",
-		letterSpacing: 1.5,
+		letterSpacing: 1.4,
 		color: colors.subtle
 	},
 	cardTitle: {
@@ -144,5 +172,17 @@ const styles = StyleSheet.create({
 		fontSize: typography.body,
 		lineHeight: 22,
 		color: colors.muted
+	},
+	coordinates: {
+		fontSize: typography.label,
+		color: colors.subtle
+	},
+	iconCircle: {
+		width: 52,
+		height: 52,
+		borderRadius: 26,
+		backgroundColor: colors.surfaceMuted,
+		alignItems: "center",
+		justifyContent: "center"
 	}
 })

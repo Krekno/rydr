@@ -1,26 +1,63 @@
 import { colors, radius, spacing, typography } from "@/theme/tokens"
+import { useState, type ReactNode } from "react"
 import {
 	StyleSheet,
 	Text,
 	TextInput,
 	type TextInputProps,
+	type StyleProp,
+	type ViewStyle,
 	View
 } from "react-native"
 
 interface TextFieldProps extends TextInputProps {
 	label?: string
 	error?: string | null
+	containerStyle?: StyleProp<ViewStyle>
+	trailing?: ReactNode
 }
 
-export function TextField({ label, error, style, ...props }: TextFieldProps) {
+export function TextField({
+	label,
+	error,
+	style,
+	containerStyle,
+	trailing,
+	onFocus,
+	onBlur,
+	...props
+}: TextFieldProps) {
+	const [focused, setFocused] = useState(false)
+
+	function handleFocus(event: Parameters<NonNullable<TextInputProps["onFocus"]>>[0]) {
+		setFocused(true)
+		onFocus?.(event)
+	}
+
+	function handleBlur(event: Parameters<NonNullable<TextInputProps["onBlur"]>>[0]) {
+		setFocused(false)
+		onBlur?.(event)
+	}
+
 	return (
-		<View style={styles.wrapper}>
+		<View style={[styles.wrapper, containerStyle]}>
 			{label ? <Text style={styles.label}>{label}</Text> : null}
-			<TextInput
-				placeholderTextColor={colors.subtle}
-				style={[styles.input, error && styles.inputError, style]}
-				{...props}
-			/>
+			<View
+				style={[
+					styles.inputRow,
+					focused && styles.inputFocused,
+					error && styles.inputError
+				]}
+			>
+				<TextInput
+					placeholderTextColor={colors.subtle}
+					style={[styles.input, style]}
+					onFocus={handleFocus}
+					onBlur={handleBlur}
+					{...props}
+				/>
+				{trailing ? <View style={styles.trailing}>{trailing}</View> : null}
+			</View>
 			{error ? <Text style={styles.error}>{error}</Text> : null}
 		</View>
 	)
@@ -35,18 +72,29 @@ const styles = StyleSheet.create({
 		fontWeight: "600",
 		color: colors.muted
 	},
-	input: {
+	inputRow: {
+		flexDirection: "row",
+		alignItems: "center",
 		borderWidth: 1,
 		borderColor: colors.inputBorder,
 		borderRadius: radius.md,
-		paddingHorizontal: 14,
-		paddingVertical: 13,
-		fontSize: 16,
-		color: colors.text,
-		backgroundColor: "#FBFCFD"
+		backgroundColor: colors.inputBackground
+	},
+	inputFocused: {
+		borderColor: colors.primary
 	},
 	inputError: {
 		borderColor: colors.danger
+	},
+	input: {
+		flex: 1,
+		paddingHorizontal: 14,
+		paddingVertical: 13,
+		fontSize: 16,
+		color: colors.text
+	},
+	trailing: {
+		paddingRight: spacing.md
 	},
 	error: {
 		fontSize: typography.caption,

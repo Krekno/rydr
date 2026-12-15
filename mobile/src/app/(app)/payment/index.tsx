@@ -1,9 +1,12 @@
 import { Button } from "@/components/ui/Button"
 import { Card } from "@/components/ui/Card"
+import { Notice } from "@/components/ui/Notice"
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/StateView"
 import { StatusPill } from "@/components/ui/StatusPill"
 import { useMyPayments } from "@/features/payment/queries"
+import type { Payment } from "@/features/payment/types"
 import { errorMessage } from "@/lib/errors"
+import { colors, spacing, typography } from "@/theme/tokens"
 import { router, useFocusEffect } from "expo-router"
 import { useCallback } from "react"
 import {
@@ -14,8 +17,6 @@ import {
 	View
 } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
-import { colors, spacing, typography } from "@/theme/tokens"
-import type { Payment } from "@/features/payment/types"
 
 function formatDate(value: string): string {
 	return new Date(value).toLocaleString(undefined, {
@@ -49,6 +50,7 @@ export default function PaymentsScreen() {
 	return (
 		<SafeAreaView style={styles.safeArea} edges={["top"]}>
 			<View style={styles.titleBlock}>
+				<Text style={styles.brand}>rydr</Text>
 				<Text style={styles.title}>Payments</Text>
 				<Text style={styles.subtitle}>Ride receipts and payment status</Text>
 			</View>
@@ -56,6 +58,7 @@ export default function PaymentsScreen() {
 			<View style={styles.actions}>
 				<Button
 					title="Cards & buyer"
+					icon="card-outline"
 					variant="secondary"
 					onPress={() => router.push("/payment/cards")}
 				/>
@@ -73,12 +76,14 @@ export default function PaymentsScreen() {
 					data={payments}
 					keyExtractor={(payment) => payment.id}
 					contentContainerStyle={styles.list}
+					showsVerticalScrollIndicator={false}
 					refreshControl={
 						<RefreshControl
 							refreshing={paymentsQuery.isRefetching}
 							onRefresh={() => {
 								void refetchPayments()
 							}}
+							tintColor={colors.text}
 						/>
 					}
 					ListEmptyComponent={
@@ -98,15 +103,17 @@ export default function PaymentsScreen() {
 							<Text style={styles.muted}>Trip {item.tripId.slice(0, 8)}</Text>
 							{item.status === "PENDING" ? (
 								<Text style={styles.muted}>
-									Payment is processing. Use Refresh payments to check again.
+									Payment is processing. Pull to refresh to check again.
 								</Text>
 							) : null}
 							{item.status === "FAILED" && item.errorMessage ? (
-								<Text style={styles.error}>{item.errorMessage}</Text>
+								<Notice message={item.errorMessage} />
 							) : null}
 							<Button
 								title="Open trip"
-								variant="ghost"
+								icon="arrow-forward"
+								variant="secondary"
+								size="sm"
 								onPress={() =>
 									router.push({
 										pathname: "/trip/[id]",
@@ -129,23 +136,29 @@ const styles = StyleSheet.create({
 	},
 	titleBlock: {
 		paddingHorizontal: spacing.xxl,
-		paddingTop: spacing.lg,
-		paddingBottom: spacing.sm
+		paddingTop: spacing.xl,
+		paddingBottom: spacing.sm,
+		gap: spacing.xs
+	},
+	brand: {
+		fontSize: 16,
+		fontWeight: "800",
+		letterSpacing: -0.4,
+		color: colors.text
 	},
 	title: {
 		fontSize: typography.title,
 		fontWeight: "700",
+		letterSpacing: -0.5,
 		color: colors.text
 	},
 	subtitle: {
 		fontSize: typography.body,
-		color: colors.muted,
-		marginTop: spacing.xs
+		color: colors.muted
 	},
 	actions: {
 		paddingHorizontal: spacing.xxl,
-		paddingBottom: spacing.md,
-		gap: spacing.sm
+		paddingBottom: spacing.md
 	},
 	list: {
 		padding: spacing.xxl,
@@ -170,9 +183,5 @@ const styles = StyleSheet.create({
 		fontSize: typography.body,
 		lineHeight: 21,
 		color: colors.muted
-	},
-	error: {
-		fontSize: typography.label,
-		color: colors.danger
 	}
 })
