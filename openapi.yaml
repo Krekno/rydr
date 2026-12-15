@@ -3,7 +3,7 @@ info:
   title: rydr API
   version: 1.0.0
   description: |
-    OpenAPI description of the HTTP API documented in API.md. Import this file into Postman and choose **Postman Collection**.
+    OpenAPI description of the rydr HTTP API. Import this file into Postman and choose **Postman Collection**.
 
     The STOMP WebSocket is separate from OpenAPI HTTP operations. Connect to `ws://localhost:8080/ws`, send a STOMP CONNECT frame with `Authorization:Bearer <accessToken>`, then subscribe to `/user/queue/offers`. Location pings use `/app/location.ping`. Postman can open a WebSocket request, but the STOMP frames must be sent manually.
 

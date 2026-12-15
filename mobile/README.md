@@ -8,8 +8,10 @@ Implemented:
 
 - Login, register, logout, session restore, automatic token refresh
 - Profile read/update, password change, country code + phone validation
+- Light monochrome UI with lowercase `rydr` branding, custom icons/splash, and shared UI primitives
 - Rider booking without a map:
-  - current location or manual pickup
+  - current location or collapsible manual pickup
+  - GPS accuracy display
   - Nominatim destination search
   - fare estimate
   - active-trip guard
@@ -30,7 +32,7 @@ Implemented:
   - buyer profile
   - cards, default card selection
   - payment history
-  - per-trip payment status with a refresh button
+  - per-trip payment status with manual refresh and pull-to-refresh
 - Ratings:
   - create, update, delete
   - completed-trip integration
@@ -108,7 +110,7 @@ src/
       payment/         payments and cards
       driver/          vehicles and driver history
       rating/[tripId].tsx
-  components/ui/       buttons, cards, fields, states, keyboard screen
+  components/ui/       buttons, cards, fields, notices, back button, states, keyboard screen
   contexts/            session provider
   features/
     realtime/          STOMP provider and hooks
@@ -154,6 +156,15 @@ Trip topics verify that the caller is the trip customer or assigned driver.
 
 Public Nominatim is suitable for development. For production volume, use a proxy or self-hosted instance.
 
+### UI and theme
+
+- Light-only monochrome palette with black/near-black actions and warm off-white backgrounds
+- No decorative blue accents; green, amber, and red are reserved for status feedback
+- Design tokens live in `src/theme/tokens.ts`
+- Shared primitives: `Button`, `TextField`, `Card`, `Notice`, `BackButton`, `StateView`, `StatusPill`, and `KeyboardScreen`
+- Branding is lowercase `rydr` across the app name, headers, icons, splash, and docs
+- App icon, adaptive icon, monochrome icon, favicon, and splash assets live in `assets/images/`
+
 ## Testing with two devices
 
 Use two different accounts. Do not use the same account on both devices.
@@ -189,5 +200,6 @@ MapLibre and background location are intentionally deferred so Expo Go remains u
 - No closed-app push notifications
 - Manual payment-status refresh, no polling
 - No refunds/3DS/PDF receipts
+- Light theme only; dark mode is intentionally disabled in `app.json`
 - Web is a development preview, not a product target
 - Nominatim usage must respect the public Nominatim policy

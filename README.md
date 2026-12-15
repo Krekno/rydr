@@ -12,12 +12,13 @@ Implemented and live-tested:
 - Fare and route estimates through OSRM
 - Automatic driver matching with sequential offers and reservations
 - Rider and driver trip lifecycle
-- Rider STOMP notifications and driver offer push
+- Rider STOMP notifications and driver offer events
 - Textual live tracking over STOMP
 - Trip history, active trip lookup, rider summary
 - Ratings with driver aggregate updates
 - Iyzico buyer, cards, default-card selection, automatic payment on completion
 - Admin APIs for users, drivers, trips, payments, and stats
+- Polished monochrome light mobile UI with lowercase `rydr` branding, custom icons, and shared form/feedback components
 
 Still open:
 
@@ -25,6 +26,8 @@ Still open:
 - Background driver location
 - Push notifications when the app is closed
 - Next.js admin panel UI
+- Physical-device keyboard, geolocation, and pull-to-refresh verification
+- EAS development, preview, and production builds
 - Production hardening: Flyway, Testcontainers, RSA key rotation, JWT hardening
 - Payment refunds, 3DS, and PDF receipts
 
@@ -195,7 +198,7 @@ npx expo-doctor
 
 ## API documentation
 
-HTTP endpoints, payloads, STOMP destinations, and service-to-service routes are documented in [`API.md`](./API.md). An OpenAPI document is available at [`openapi.yaml`](./openapi.yaml).
+HTTP endpoints, payloads, schemas, and auth requirements are documented in [`openapi.yaml`](./openapi.yaml). The document also summarizes the STOMP WebSocket connection, destinations, and internal service authentication.
 
 ## Known limitations
 
