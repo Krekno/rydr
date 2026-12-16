@@ -20,10 +20,18 @@ Next.js operations console for rydr. It uses the existing admin APIs exposed thr
 
 ## Setup
 
+The admin panel reads `NEXT_PUBLIC_API_URL` from the repository-root `.env` file. Configure the root environment first:
+
+```bash
+cd ..
+cp .env.example .env
+```
+
+Then run the admin panel:
+
 ```bash
 cd admin
 npm install
-cp .env.example .env.local
 npm run dev
 ```
 
@@ -32,19 +40,22 @@ Open `http://localhost:3000`.
 On Windows PowerShell:
 
 ```powershell
-cd admin
+Set-Location ..
+Copy-Item .env.example .env
+Set-Location admin
 npm install
-Copy-Item .env.example .env.local
 npm run dev
 ```
 
 ## Environment
 
+The root `.env` contains:
+
 ```text
 NEXT_PUBLIC_API_URL=http://localhost:8080
 ```
 
-If `NEXT_PUBLIC_API_URL` is omitted, the app defaults to `http://localhost:8080`.
+`admin/next.config.ts` loads the repository-root `.env`; no separate `admin/.env.local` is required. If `NEXT_PUBLIC_API_URL` is omitted, the app defaults to `http://localhost:8080`.
 
 ## Scripts
 

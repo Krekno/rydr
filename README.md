@@ -330,10 +330,11 @@ See [`mobile/README.md`](./mobile/README.md) for mobile architecture, flows, and
 
 ### 7. Run the admin panel
 
+The admin panel reads `NEXT_PUBLIC_API_URL` from the root `.env` file configured in step 1.
+
 ```bash
 cd admin
 npm install
-cp .env.example .env.local
 npm run dev
 ```
 
@@ -342,7 +343,6 @@ On Windows PowerShell:
 ```powershell
 cd admin
 npm install
-Copy-Item .env.example .env.local
 npm run dev
 ```
 
