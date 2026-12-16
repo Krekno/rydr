@@ -13,7 +13,7 @@ Key parts of the system:
 - **Matching engine**: ranks nearby available drivers using Redis GEO and OSRM and sends temporary offers to drivers.
 - **Realtime layer**: STOMP over WebSocket for trip updates, driver offers, and driver location.
 - **Payments**: Iyzico buyer profile, stored cards, default card selection, and automatic charging when a trip completes.
-- **Admin APIs**: user, driver verification, trip, payment, and statistics endpoints.
+- **Admin APIs and panel**: Next.js operations console for users, driver verification, trips, payments, and statistics.
 
 ## Features
 
@@ -49,6 +49,7 @@ Key parts of the system:
 - Route calculation and geometry through OSRM
 - Nearby-driver search through Redis GEO
 - Automatic payment creation on trip completion
+- Next.js admin panel for users, drivers, trips, payments, and stats
 - OpenAPI description in [`openapi.yaml`](./openapi.yaml)
 
 ## Architecture
@@ -56,6 +57,7 @@ Key parts of the system:
 ```mermaid
 flowchart LR
   Mobile["Expo mobile app"] --> Gateway["gateway-service :8080"]
+  Admin["Next.js admin panel"] --> Gateway
   Gateway --> User["user-service :8000"]
   Gateway --> Trip["trip-service :8002"]
   Gateway --> Location["location-service :8003"]
@@ -117,6 +119,7 @@ flowchart LR
 | [`matching-service`](./matching-service) | `8004` | Nearby-driver candidate lookup and ranking | Kafka, OSRM, location-service, gateway |
 | [`payment-service`](./payment-service) | `8005` | Buyer profile, cards, default card, automatic charging, payment reads | PostgreSQL, Kafka, Iyzico |
 | [`mobile`](./mobile) | — | Rider and driver Expo app | Gateway, STOMP |
+| [`admin`](./admin) | `3000` | Next.js operations console | Gateway admin APIs |
 
 ## Tech stack
 
@@ -128,6 +131,7 @@ flowchart LR
 | Data | PostgreSQL 16 (PostGIS-enabled image), Redis GEO |
 | Routing | OSRM |
 | Mobile | Expo SDK 58, React Native, Expo Router, TypeScript, React Query, Axios, `@stomp/stompjs` |
+| Admin panel | Next.js 16, React 19, TypeScript, TanStack Query |
 | Geocoding | Nominatim with request throttling, debounce, cache, and attribution |
 | Local infrastructure | Docker Compose, Gradle wrappers, Node.js service runner |
 
@@ -144,6 +148,7 @@ flowchart LR
 ├── rating-service/         Trip ratings
 ├── payment-service/        Buyer, cards, payments
 ├── mobile/                 Expo React Native app
+├── admin/                  Next.js admin panel
 ├── scripts/
 │   └── run-services.js     Cross-platform runner used by root Gradle tasks
 ├── docker/
@@ -323,6 +328,28 @@ EXPO_PUBLIC_WS_URL=ws://192.168.1.50:8080
 
 See [`mobile/README.md`](./mobile/README.md) for mobile architecture, flows, and two-device testing.
 
+### 7. Run the admin panel
+
+```bash
+cd admin
+npm install
+cp .env.example .env.local
+npm run dev
+```
+
+On Windows PowerShell:
+
+```powershell
+cd admin
+npm install
+Copy-Item .env.example .env.local
+npm run dev
+```
+
+Open `http://localhost:3000` and sign in with the bootstrap admin account. The panel uses the gateway admin APIs for users, driver verification, trips, payments, and stats.
+
+See [`admin/README.md`](./admin/README.md) for admin panel details.
+
 ## Configuration
 
 Important root environment variables:
@@ -346,10 +373,12 @@ Important root environment variables:
 | `MATCHING_REMATCH_MAX_ATTEMPTS` | Maximum rematch attempts |
 | `EXPO_PUBLIC_API_URL` | Mobile gateway URL override |
 | `EXPO_PUBLIC_WS_URL` | Mobile WebSocket URL override |
+| `NEXT_PUBLIC_API_URL` | Admin panel gateway URL override |
 
 Key local URLs:
 
 - Gateway: `http://localhost:8080`
+- Admin panel: `http://localhost:3000`
 - Eureka: `http://localhost:8761`
 - Kafka UI: `http://localhost:8085`
 - OSRM: `http://localhost:5000`
@@ -391,6 +420,14 @@ npm run typecheck
 npm run lint
 npm test
 npx expo-doctor
+```
+
+### Admin panel
+
+```bash
+cd admin
+npm run lint
+npm run build
 ```
 
 ## API documentation
