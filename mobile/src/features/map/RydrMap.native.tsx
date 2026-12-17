@@ -71,6 +71,8 @@ export function RydrMap({
 	routeCoordinates,
 	interactive = true,
 	onMapPress,
+	fitPadding = FIT_PADDING,
+	attributionPosition,
 	style
 }: RydrMapProps) {
 	const [isReady, setIsReady] = useState(false)
@@ -121,14 +123,14 @@ export function RydrMap({
 			return
 		}
 
-		const boundsKey = bounds.join(",")
+		const boundsKey = `${bounds.join(",")}:${fitPadding.top},${fitPadding.right},${fitPadding.bottom},${fitPadding.left}`
 		if (lastBoundsKeyRef.current === boundsKey) {
 			return
 		}
 
 		lastBoundsKeyRef.current = boundsKey
 		cameraRef.current?.fitBounds(bounds as LngLatBounds, {
-			padding: FIT_PADDING,
+			padding: fitPadding,
 			duration: 450
 		})
 	}, [
@@ -137,6 +139,7 @@ export function RydrMap({
 		destinationLongitude,
 		driverLatitude,
 		driverLongitude,
+		fitPadding,
 		isReady,
 		pickupLatitude,
 		pickupLongitude
@@ -149,6 +152,7 @@ export function RydrMap({
 				style={styles.map}
 				logo={false}
 				attribution
+				attributionPosition={attributionPosition}
 				tintColor={colors.text}
 				compass={false}
 				scaleBar={false}

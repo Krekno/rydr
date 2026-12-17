@@ -10,9 +10,10 @@ Implemented:
 - Profile read/update, password change, country code + phone validation
 - Light monochrome UI with lowercase `rydr` branding, custom icons/splash, and shared UI primitives
 - Rider booking with map:
+  - full-screen three-step flow: choose pickup, choose destination, review trip
   - MapLibre map with OpenFreeMap light style
   - map-based pickup and destination selection with reverse geocoding
-  - current location or collapsible manual pickup
+  - current location, address search, or manual pickup fallback
   - GPS accuracy display
   - Nominatim destination search
   - route polyline, distance, duration, and fare estimate

@@ -20,7 +20,7 @@ Key parts of the system:
 ### Riders
 
 - Register, log in, refresh sessions, and update profile details
-- Use current location, pick pickup/destination on the map, enter coordinates manually, or search destinations through Nominatim
+- Choose pickup and destination through a full-screen map flow with current-location, address search, and manual-coordinate fallbacks
 - Preview the route polyline and view distance, duration, and fare estimates before requesting a ride
 - Request a trip and receive sequential matching updates
 - View assigned driver details, rating, vehicle, and phone with a call action
