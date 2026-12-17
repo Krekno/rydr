@@ -26,7 +26,7 @@ export async function requestLocationPermission(): Promise<boolean> {
 	return true
 }
 
-export function getDevicePosition(): Promise<CurrentLocation | null> {
+export function getDevicePosition(_profile?: string): Promise<CurrentLocation | null> {
 	return new Promise((resolve, reject) => {
 		if (!hasLocationServicesEnabled()) {
 			resolve(null)

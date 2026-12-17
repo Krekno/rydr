@@ -1,3 +1,4 @@
+import { LocationProfile } from "expo-location/next"
 import { useCallback, useState } from "react"
 
 import {
@@ -54,7 +55,10 @@ export function useCurrentLocation() {
 				return null
 			}
 
-			const current = await withTimeout(getDevicePosition(), REQUEST_TIMEOUT_MS)
+			const current = await withTimeout(
+				getDevicePosition(LocationProfile.AUTOMOTIVE_NAVIGATION),
+				REQUEST_TIMEOUT_MS
+			)
 
 			if (!current) {
 				setStatus("error")

@@ -1,4 +1,4 @@
-import { Location as DeviceLocation } from "expo-location/next"
+import { Location as DeviceLocation, LocationProfile } from "expo-location/next"
 
 import type { CurrentLocation } from "./useCurrentLocation.types"
 
@@ -14,10 +14,13 @@ export async function requestLocationPermission(): Promise<boolean> {
 	return permission.granted
 }
 
-export async function getDevicePosition(): Promise<CurrentLocation | null> {
+export async function getDevicePosition(
+	profile: LocationProfile = LocationProfile.DEFAULT
+): Promise<CurrentLocation | null> {
 	const position = await DeviceLocation.getPosition({
 		maxCachedAge: MAX_CACHED_AGE_SECONDS,
-		timeout: LOCATION_TIMEOUT_SECONDS
+		timeout: LOCATION_TIMEOUT_SECONDS,
+		profile
 	})
 
 	if (!position) {

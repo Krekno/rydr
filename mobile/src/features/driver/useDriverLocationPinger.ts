@@ -3,6 +3,7 @@ import {
 	getDevicePosition,
 	requestLocationPermission
 } from "@/features/location/deviceLocation"
+import { LocationProfile } from "expo-location/next"
 import { useEffect, useRef, useState } from "react"
 import { AppState } from "react-native"
 
@@ -44,7 +45,9 @@ export function useDriverLocationPinger({
 					return
 				}
 
-				const position = await getDevicePosition()
+				const position = await getDevicePosition(
+					LocationProfile.AUTOMOTIVE_NAVIGATION
+				)
 
 				if (cancelled) {
 					return
