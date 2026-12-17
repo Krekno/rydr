@@ -41,3 +41,7 @@ export const API_CONFIGURATION_ERROR =
 const configuredWsUrl = process.env.EXPO_PUBLIC_WS_URL?.trim()
 export const WS_URL =
 	trimTrailingSlash(configuredWsUrl || API_URL.replace(/^http/, "ws")) + "/ws"
+
+const configuredMapStyleUrl = process.env.EXPO_PUBLIC_MAP_STYLE_URL?.trim()
+export const MAP_STYLE_URL =
+	configuredMapStyleUrl || "https://tiles.openfreemap.org/styles/positron"

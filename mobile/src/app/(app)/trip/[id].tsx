@@ -7,12 +7,18 @@ import { StatusPill } from "@/components/ui/StatusPill"
 import { useSession } from "@/contexts/SessionContext"
 import { DriverCard } from "@/features/driver/DriverCard"
 import { useDriver } from "@/features/driver/queries"
+import { RydrMap } from "@/features/map/RydrMap"
 import { useTripPayment } from "@/features/payment/queries"
 import {
 	useTripLocation,
 	type DriverLocationEvent
 } from "@/features/realtime/hooks"
-import { arriveAtPickup, completeTrip, startTrip } from "@/features/trips/api"
+import {
+	arriveAtPickup,
+	completeTrip,
+	getTripRoute,
+	startTrip
+} from "@/features/trips/api"
 import {
 	tripKeys,
 	useCancelTrip,
@@ -23,7 +29,7 @@ import { confirmAction } from "@/lib/confirm"
 import { errorMessage } from "@/lib/errors"
 import { distanceMeters, formatDistance } from "@/lib/geo"
 import { Ionicons } from "@expo/vector-icons"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { router, useLocalSearchParams } from "expo-router"
 import { useState } from "react"
 import {
@@ -86,6 +92,19 @@ export default function TripDetailScreen() {
 			trip &&
 			["DRIVER_ASSIGNED", "DRIVER_ARRIVED", "IN_PROGRESS"].includes(trip.status)
 	)
+	const tripRouteQuery = useQuery({
+		queryKey: ["trips", "route", trip?.id],
+		queryFn: () =>
+			getTripRoute({
+				pickupLatitude: trip!.pickupLatitude,
+				pickupLongitude: trip!.pickupLongitude,
+				destinationLatitude: trip!.destinationLatitude,
+				destinationLongitude: trip!.destinationLongitude
+			}),
+		enabled: Boolean(trip),
+		staleTime: 5 * 60_000,
+		retry: 0
+	})
 
 	async function refreshTripState() {
 		await queryClient.invalidateQueries({ queryKey: tripKeys.all })
@@ -203,6 +222,36 @@ export default function TripDetailScreen() {
 							<DriverCard driver={driverQuery.data} />
 						) : null
 					) : null}
+
+					<Card style={styles.mapCard}>
+						<Text style={styles.cardLabel}>TRIP MAP</Text>
+						<RydrMap
+							pickup={{
+								latitude: trip.pickupLatitude,
+								longitude: trip.pickupLongitude
+							}}
+							destination={{
+								latitude: trip.destinationLatitude,
+								longitude: trip.destinationLongitude
+							}}
+							driver={
+								!isDriverView && trackingEnabled && driverLocation
+									? {
+											latitude: driverLocation.latitude,
+											longitude: driverLocation.longitude
+										}
+									: null
+							}
+							routeCoordinates={tripRouteQuery.data?.geometry?.coordinates ?? null}
+							style={styles.map}
+						/>
+						{tripRouteQuery.isError ? (
+							<Notice
+								tone="info"
+								message="Route line unavailable. Live status and distance still update."
+							/>
+						) : null}
+					</Card>
 
 					<Card>
 						<Text style={styles.cardLabel}>FARE</Text>
@@ -492,6 +541,12 @@ const styles = StyleSheet.create({
 		fontWeight: "700",
 		letterSpacing: 1.4,
 		color: colors.subtle
+	},
+	mapCard: {
+		gap: spacing.md
+	},
+	map: {
+		height: 240
 	},
 	cardTitle: {
 		fontSize: typography.heading,

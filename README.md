@@ -20,11 +20,11 @@ Key parts of the system:
 ### Riders
 
 - Register, log in, refresh sessions, and update profile details
-- Use current location, enter coordinates manually, or search destinations through Nominatim
-- View distance, duration, and fare estimates before requesting a ride
+- Use current location, pick pickup/destination on the map, enter coordinates manually, or search destinations through Nominatim
+- Preview the route polyline and view distance, duration, and fare estimates before requesting a ride
 - Request a trip and receive sequential matching updates
 - View assigned driver details, rating, vehicle, and phone with a call action
-- Follow live driver distance and location updates over STOMP
+- Follow the route and live driver marker on the map, with distance and last-update text fallback
 - Cancel eligible trips and view rider trip history
 - Manage buyer profile and cards, choose a default card, and view payment status
 - Create, update, and delete trip ratings
@@ -131,7 +131,7 @@ flowchart LR
 | Messaging | Apache Kafka |
 | Data | PostgreSQL 16 (PostGIS-enabled image), Redis GEO |
 | Routing | OSRM |
-| Mobile | Expo SDK 58, React Native, Expo Router, TypeScript, React Query, Axios, `@stomp/stompjs` |
+| Mobile | Expo SDK 58, React Native, Expo Router, TypeScript, React Query, Axios, `@stomp/stompjs`, MapLibre React Native, OpenFreeMap |
 | Admin panel | Next.js 16, React 19, TypeScript, TanStack Query |
 | Geocoding | Nominatim with request throttling, debounce, cache, and attribution |
 | Local infrastructure | Docker Compose, Gradle wrappers, Node.js service runner |
@@ -171,7 +171,8 @@ flowchart LR
 - Java 21
 - Node.js 20+ and npm
 - Git
-- Expo Go on a physical phone for mobile testing
+- Android Studio / Android SDK or EAS CLI for the mobile development build
+- A physical phone with the development build installed for mobile testing
 
 ### 1. Clone and configure
 
@@ -305,18 +306,33 @@ Restart `user-service` to create or update the bootstrap admin. Admin accounts a
 
 ### 6. Run the mobile app
 
+MapLibre is a native module, so the app requires an Expo development build. Expo Go is not supported.
+
 ```bash
 cd mobile
 npm install
-npx expo start --go
 ```
 
-`--go` forces Expo Go because `expo-dev-client` is installed and plain `npx expo start` may prefer a development build.
+Build and install the development client once:
+
+```bash
+# Local Android development build
+npx expo run:android
+
+# Or build in the cloud and install the APK on the phone
+npx eas-cli@latest build --profile development --platform android
+```
+
+Start Metro for the development build:
+
+```bash
+npx expo start --dev-client
+```
 
 On a physical phone:
 
 - Keep the phone and computer on the same Wi-Fi network.
-- Scan the Expo QR code or open the displayed `exp://<host>:8081` URL.
+- Open the development build using the Expo QR code or `exp://<host>:8081` URL.
 - Allow the gateway port `8080` and the Metro port through the firewall.
 - Use different accounts for rider and driver; the backend keeps one refresh token per user.
 
@@ -325,6 +341,8 @@ The mobile app derives the gateway URL from the Expo host as `http://<dev-host>:
 ```bash
 EXPO_PUBLIC_API_URL=http://192.168.1.50:8080
 EXPO_PUBLIC_WS_URL=ws://192.168.1.50:8080
+# Optional, defaults to OpenFreeMap Positron
+EXPO_PUBLIC_MAP_STYLE_URL=https://tiles.openfreemap.org/styles/positron
 ```
 
 See [`mobile/README.md`](./mobile/README.md) for mobile architecture, flows, and two-device testing.
@@ -374,6 +392,7 @@ Important root environment variables:
 | `MATCHING_REMATCH_MAX_ATTEMPTS` | Maximum rematch attempts |
 | `EXPO_PUBLIC_API_URL` | Mobile gateway URL override |
 | `EXPO_PUBLIC_WS_URL` | Mobile WebSocket URL override |
+| `EXPO_PUBLIC_MAP_STYLE_URL` | Mobile MapLibre style URL override |
 | `NEXT_PUBLIC_API_URL` | Admin panel gateway URL override |
 
 Key local URLs:

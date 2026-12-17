@@ -6,10 +6,12 @@ import { Notice } from "@/components/ui/Notice"
 import { ErrorState, LoadingState } from "@/components/ui/StateView"
 import { StatusPill } from "@/components/ui/StatusPill"
 import { TextField } from "@/components/ui/TextField"
-import { NOMINATIM_ATTRIBUTION, type PlaceResult } from "@/features/geocoding/nominatim"
+import { NOMINATIM_ATTRIBUTION, reverseGeocode, type PlaceResult } from "@/features/geocoding/nominatim"
 import { usePlaceSearch } from "@/features/geocoding/queries"
 import { useCurrentLocation } from "@/features/location/useCurrentLocation"
-import { createTrip, estimateTrip } from "@/features/trips/api"
+import { RydrMap } from "@/features/map/RydrMap"
+import type { MapPoint } from "@/features/map/RydrMap.types"
+import { createTrip, estimateTrip, getTripRoute } from "@/features/trips/api"
 import { tripKeys, useActiveTrip } from "@/features/trips/queries"
 import { errorMessage } from "@/lib/errors"
 import { formatDistance, formatDuration } from "@/lib/geo"
@@ -45,6 +47,9 @@ export default function BookingScreen() {
 	const [showManualPickup, setShowManualPickup] = useState(false)
 	const [destinationQuery, setDestinationQuery] = useState("")
 	const [destination, setDestination] = useState<PlaceResult | null>(null)
+	const [mapSelection, setMapSelection] = useState<"pickup" | "destination" | null>(
+		null
+	)
 	const [error, setError] = useState<string | null>(null)
 
 	function goBack() {
@@ -75,6 +80,27 @@ export default function BookingScreen() {
 			}),
 		enabled: Boolean(pickup && destination),
 		staleTime: 60_000,
+		retry: 0
+	})
+
+	const route = useQuery({
+		queryKey: [
+			"booking",
+			"route",
+			pickup?.latitude,
+			pickup?.longitude,
+			destination?.latitude,
+			destination?.longitude
+		],
+		queryFn: () =>
+			getTripRoute({
+				pickupLatitude: pickup!.latitude,
+				pickupLongitude: pickup!.longitude,
+				destinationLatitude: destination!.latitude,
+				destinationLongitude: destination!.longitude
+			}),
+		enabled: Boolean(pickup && destination),
+		staleTime: 5 * 60_000,
 		retry: 0
 	})
 
@@ -129,6 +155,64 @@ export default function BookingScreen() {
 			label: `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`,
 			accuracy: null
 		})
+	}
+
+	async function handleMapPress(point: MapPoint) {
+		if (!mapSelection) {
+			return
+		}
+
+		const mode = mapSelection
+		const fallbackLabel = `${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}`
+		setMapSelection(null)
+		setError(null)
+
+		if (mode === "pickup") {
+			setPickup({
+				latitude: point.latitude,
+				longitude: point.longitude,
+				label: fallbackLabel,
+				accuracy: null
+			})
+
+			try {
+				const label = await reverseGeocode(point.latitude, point.longitude)
+				if (label) {
+					setPickup((current) =>
+						current &&
+						current.latitude === point.latitude &&
+						current.longitude === point.longitude
+							? { ...current, label }
+							: current
+					)
+				}
+			} catch {
+				// Keep the coordinate fallback when reverse geocoding is unavailable.
+			}
+			return
+		}
+
+		const placeId = `map-${point.latitude.toFixed(5)}-${point.longitude.toFixed(5)}`
+		setDestination({
+			placeId,
+			displayName: fallbackLabel,
+			latitude: point.latitude,
+			longitude: point.longitude,
+			type: "map"
+		})
+
+		try {
+			const label = await reverseGeocode(point.latitude, point.longitude)
+			if (label) {
+				setDestination((current) =>
+					current?.placeId === placeId
+						? { ...current, displayName: label }
+						: current
+				)
+			}
+		} catch {
+			// Keep the coordinate fallback when reverse geocoding is unavailable.
+		}
 	}
 
 	function requestRide() {
@@ -196,6 +280,57 @@ export default function BookingScreen() {
 						/>
 					</Card>
 				) : null}
+
+				<Card style={styles.mapCard}>
+					<Text style={styles.cardLabel}>MAP</Text>
+					<RydrMap
+						pickup={pickup}
+						destination={destination}
+						routeCoordinates={route.data?.geometry?.coordinates ?? null}
+						onMapPress={(point) => {
+							void handleMapPress(point)
+						}}
+						style={styles.map}
+					/>
+					<View style={styles.mapActions}>
+						<Button
+							title={mapSelection === "pickup" ? "Cancel" : "Pick pickup"}
+							icon="location-outline"
+							variant={mapSelection === "pickup" ? "primary" : "secondary"}
+							size="sm"
+							style={styles.flex}
+							onPress={() =>
+								setMapSelection((current) =>
+									current === "pickup" ? null : "pickup"
+								)
+							}
+						/>
+						<Button
+							title={mapSelection === "destination" ? "Cancel" : "Pick destination"}
+							icon="flag-outline"
+							variant={mapSelection === "destination" ? "primary" : "secondary"}
+							size="sm"
+							style={styles.flex}
+							onPress={() =>
+								setMapSelection((current) =>
+									current === "destination" ? null : "destination"
+								)
+							}
+						/>
+					</View>
+					{mapSelection ? (
+						<Notice
+							tone="info"
+							message={`Tap the map to set your ${mapSelection}.`}
+						/>
+					) : null}
+					{route.isError ? (
+						<Notice
+							tone="info"
+							message="Route preview unavailable. Fare estimate still works."
+						/>
+					) : null}
+				</Card>
 
 				<Card>
 					<Text style={styles.cardLabel}>PICKUP</Text>
@@ -443,6 +578,19 @@ const styles = StyleSheet.create({
 		fontWeight: "700",
 		letterSpacing: 1.4,
 		color: colors.subtle
+	},
+	mapCard: {
+		gap: spacing.md
+	},
+	map: {
+		height: 260
+	},
+	mapActions: {
+		flexDirection: "row",
+		gap: spacing.sm
+	},
+	flex: {
+		flex: 1
 	},
 	cardTitle: {
 		fontSize: typography.heading,

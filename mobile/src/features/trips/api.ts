@@ -23,7 +23,7 @@ export interface RouteGeometry {
 export interface TripRoute {
 	distanceMeters: number
 	durationSeconds: number
-	geometry: RouteGeometry
+	geometry: RouteGeometry | null
 }
 
 export interface DriverOffer {

@@ -9,16 +9,19 @@ Implemented:
 - Login, register, logout, session restore, automatic token refresh
 - Profile read/update, password change, country code + phone validation
 - Light monochrome UI with lowercase `rydr` branding, custom icons/splash, and shared UI primitives
-- Rider booking without a map:
+- Rider booking with map:
+  - MapLibre map with OpenFreeMap light style
+  - map-based pickup and destination selection with reverse geocoding
   - current location or collapsible manual pickup
   - GPS accuracy display
   - Nominatim destination search
-  - fare estimate
+  - route polyline, distance, duration, and fare estimate
   - active-trip guard
 - Trip matching and status:
   - STOMP trip notifications
   - assigned driver card with rating, vehicle, phone, and call action
-  - textual live tracking with driver distance
+  - trip map with route, pickup/destination markers, and live driver marker
+  - textual live tracking with driver distance and last update fallback
   - cancel, history, deep links
 - Driver flow:
   - dashboard, status, verified/pending state
@@ -40,19 +43,19 @@ Implemented:
 
 Remaining:
 
-- MapLibre map, route polyline, driver marker
 - Background driver location
 - Push notifications
-- Physical-device keyboard/geolocation verification
+- Physical-device map, keyboard, geolocation, and permissions verification
 - EAS production builds
 
-The app is **Expo Go compatible** until MapLibre/background location are added.
+The app requires an **Expo development build** because MapLibre is a native module. Expo Go is no longer supported.
 
 ## Requirements
 
 - Node.js 20+
 - npm
-- Expo Go on a phone
+- Android Studio / Android SDK for a local Android development build, or EAS CLI for a cloud build
+- A phone with the development build installed
 - rydr backend running on the same network
 
 ## Setup
@@ -65,20 +68,27 @@ npx expo-doctor
 
 ## Run
 
-Until the map phase:
+Build and install the development client once because MapLibre is a native module:
 
 ```bash
-npx expo start --go
+# Local Android development build
+npx expo run:android
+
+# Or build in the cloud and install the APK on the phone
+npx eas-cli@latest build --profile development --platform android
 ```
 
-`expo-dev-client` is installed, so plain `npx expo start` may prefer a development build. `--go` forces Expo Go.
+Then start Metro for the development build:
+
+```bash
+npx expo start --dev-client
+```
+
+`npx expo start --go` no longer works because Expo Go does not include MapLibre.
 
 Other scripts:
 
 ```bash
-npm run android
-npm run ios
-npm run web
 npm run typecheck
 npm run lint
 npm test
@@ -92,6 +102,8 @@ Create `mobile/.env` if the API cannot be derived from the Expo host:
 EXPO_PUBLIC_API_URL=http://192.168.1.50:8080
 # Optional, defaults to the API host with ws://
 # EXPO_PUBLIC_WS_URL=ws://192.168.1.50:8080
+# Optional, defaults to OpenFreeMap Positron
+# EXPO_PUBLIC_MAP_STYLE_URL=https://tiles.openfreemap.org/styles/positron
 ```
 
 In development, the app derives the gateway URL from `Constants.expoConfig.hostUri` as `http://<dev-host>:8080`. Production/EAS builds require `EXPO_PUBLIC_API_URL`.
@@ -118,6 +130,7 @@ src/
     trips/             APIs and React Query hooks
     location/          pings and current-location hook
     geocoding/         Nominatim client with throttle/cache
+    map/               MapLibre wrapper, markers, route line, geometry helpers
     driver/            driver APIs, offer card, assigned-driver card, pinger
     payment/           buyer/cards/payments
     ratings/           rating APIs and hooks
@@ -170,25 +183,26 @@ Public Nominatim is suitable for development. For production volume, use a proxy
 
 Use two different accounts. Do not use the same account on both devices.
 
-1. Start `npx expo start --go --lan`.
-2. Scan the same QR/URL on both phones.
+1. Start `npx expo start --dev-client --lan`.
+2. Open the QR/URL in the development build on both phones.
 3. Phone A: passenger account.
 4. Phone B: driver account.
 5. Driver goes online and grants location permission.
 6. Passenger requests from a pickup near the driver.
 7. Driver accepts within 20 seconds, then arrives/starts/completes.
 
-With one phone, use the phone for one role and `npx expo start --web --port 8081` on the PC for the other.
+With one phone, use the phone for one role and `npx expo start --web --port 8081` on the PC for the other. Web uses a map fallback instead of MapLibre.
 
 Driver locations expire after 60 seconds if the driver app stops pinging. Keep the driver app online and in the foreground.
 
-## Map phase
+## Map and development build
 
-MapLibre and background location are intentionally deferred so Expo Go remains usable. Adding them requires:
-
-- `@maplibre/maplibre-react-native`
-- `expo-task-manager` for background location
-- a development build via `npx expo run:*` or `eas build --profile development`
+- MapLibre React Native renders the booking and trip maps
+- Default style: OpenFreeMap Positron, overridable with `EXPO_PUBLIC_MAP_STYLE_URL`
+- Booking supports map-based pickup/destination selection, route polyline, and estimate
+- Trip detail shows route, pickup/destination markers, and the live STOMP driver marker
+- Web exports use a fallback map card because MapLibre is native-only
+- MapLibre requires a development build via `npx expo run:*` or `eas build --profile development`
 
 ## EAS
 
@@ -196,11 +210,10 @@ MapLibre and background location are intentionally deferred so Expo Go remains u
 
 ## Known limitations
 
-- No in-app map or map-based tracking yet
 - No background location
 - No closed-app push notifications
 - Manual payment-status refresh, no polling
 - No refunds/3DS/PDF receipts
 - Light theme only; dark mode is intentionally disabled in `app.json`
-- Web is a development preview, not a product target
+- Web is a development preview with a map fallback, not a product target
 - Nominatim usage must respect the public Nominatim policy
