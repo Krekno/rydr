@@ -1,11 +1,13 @@
-import { Location as DeviceLocation } from "expo-location/next"
 import { useCallback, useState } from "react"
 
+import {
+	getDevicePosition,
+	hasLocationServicesEnabled,
+	requestLocationPermission
+} from "./deviceLocation"
 import type { CurrentLocation, LocationStatus } from "./useCurrentLocation.types"
 
-const LOCATION_TIMEOUT_SECONDS = 6
-const MAX_CACHED_AGE_SECONDS = 120
-const REQUEST_TIMEOUT_MS = (LOCATION_TIMEOUT_SECONDS + 4) * 1000
+const REQUEST_TIMEOUT_MS = 10_000
 
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
 	return new Promise<T>((resolve, reject) => {
@@ -40,38 +42,26 @@ export function useCurrentLocation() {
 		setError(null)
 
 		try {
-			if (!DeviceLocation.hasLocationServicesEnabled()) {
+			if (!hasLocationServicesEnabled()) {
 				setStatus("error")
 				setError("Location services are turned off. Enable location and try again.")
 				return null
 			}
 
-			const permission = await DeviceLocation.requestForegroundPermissions()
-
-			if (!permission.granted) {
+			if (!(await requestLocationPermission())) {
 				setStatus("denied")
 				setError("Location permission is required to use your current position.")
 				return null
 			}
 
-			const position = await withTimeout(
-				DeviceLocation.getPosition({
-					maxCachedAge: MAX_CACHED_AGE_SECONDS,
-					timeout: LOCATION_TIMEOUT_SECONDS
-				}),
-				REQUEST_TIMEOUT_MS
-			)
+			const current = await withTimeout(getDevicePosition(), REQUEST_TIMEOUT_MS)
 
-			if (!position) {
+			if (!current) {
 				setStatus("error")
-				setError("Current location is unavailable. Move to an open area or search for your address.")
+				setError(
+					"Current location is unavailable. Move to an open area or search for your address."
+				)
 				return null
-			}
-
-			const current: CurrentLocation = {
-				latitude: position.coordinates.latitude,
-				longitude: position.coordinates.longitude,
-				accuracy: position.horizontalAccuracy
 			}
 
 			setLocation(current)

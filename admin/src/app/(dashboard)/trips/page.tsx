@@ -13,7 +13,7 @@ import {
 import { useAdminTrips } from "@/lib/queries"
 import type { TripStatus } from "@/lib/types"
 import Link from "next/link"
-import { useState, type FormEvent } from "react"
+import { useState, type SubmitEvent } from "react"
 
 const PAGE_SIZE = 20
 const STATUS_OPTIONS: { value: TripStatus; label: string }[] = [
@@ -42,7 +42,7 @@ export default function TripsPage() {
     driverId: appliedDriver
   })
 
-  function applyFilters(event: FormEvent<HTMLFormElement>) {
+  function applyFilters(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     setAppliedCustomer(customerInput.trim())
     setAppliedDriver(driverInput.trim())

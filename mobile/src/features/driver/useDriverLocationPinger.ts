@@ -1,5 +1,8 @@
 import { pingDriverLocation } from "@/features/location/api"
-import * as Location from "expo-location"
+import {
+	getDevicePosition,
+	requestLocationPermission
+} from "@/features/location/deviceLocation"
 import { useEffect, useRef, useState } from "react"
 import { AppState } from "react-native"
 
@@ -34,27 +37,28 @@ export function useDriverLocationPinger({
 			}
 
 			try {
-				const permission = await Location.getForegroundPermissionsAsync()
-
-				if (permission.status !== Location.PermissionStatus.GRANTED) {
+				if (!(await requestLocationPermission())) {
 					if (!cancelled) {
 						setError("Location permission is required to share your position.")
 					}
 					return
 				}
 
-				const position = await Location.getCurrentPositionAsync({
-					accuracy: Location.Accuracy.Balanced
-				})
+				const position = await getDevicePosition()
 
 				if (cancelled) {
 					return
 				}
 
+				if (!position) {
+					setError("Unable to read your location.")
+					return
+				}
+
 				await pingDriverLocation({
 					driverId: driverId as string,
-					latitude: position.coords.latitude,
-					longitude: position.coords.longitude,
+					latitude: position.latitude,
+					longitude: position.longitude,
 					activeTripId: activeTripRef.current
 				})
 				setError(null)

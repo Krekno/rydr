@@ -8,6 +8,7 @@ import { DriverKeepAwake } from "@/features/driver/DriverKeepAwake"
 import { OfferCard } from "@/features/driver/OfferCard"
 import { useDriverLocationPinger } from "@/features/driver/useDriverLocationPinger"
 import { setDriverOffline } from "@/features/location/api"
+import { requestLocationPermission } from "@/features/location/deviceLocation"
 import { useRealtime } from "@/features/realtime/RealtimeProvider"
 import {
 	useDriverOffers,
@@ -19,7 +20,6 @@ import { errorMessage } from "@/lib/errors"
 import { colors, spacing, typography } from "@/theme/tokens"
 import { Ionicons } from "@expo/vector-icons"
 import { useQueryClient } from "@tanstack/react-query"
-import * as Location from "expo-location"
 import { router, useFocusEffect } from "expo-router"
 import { useCallback, useEffect, useRef, useState } from "react"
 import {
@@ -112,9 +112,7 @@ export default function DriverScreen() {
 		setError(null)
 
 		try {
-			const permission = await Location.requestForegroundPermissionsAsync()
-
-			if (permission.status !== Location.PermissionStatus.GRANTED) {
+			if (!(await requestLocationPermission())) {
 				setError("Location permission is required to go online.")
 				return
 			}

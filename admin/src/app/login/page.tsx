@@ -4,7 +4,7 @@ import { useAuth } from "@/components/AuthProvider"
 import { Notice } from "@/components/States"
 import { errorMessage } from "@/lib/format"
 import { useRouter } from "next/navigation"
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useState, type SubmitEvent } from "react"
 
 export default function LoginPage() {
   const { user, isLoading, signIn } = useAuth()
@@ -20,7 +20,7 @@ export default function LoginPage() {
     }
   }, [isLoading, router, user])
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
 
     if (!email.trim() || !password) {
