@@ -24,6 +24,7 @@ Implemented:
   - dashboard, status, verified/pending state
   - vehicles
   - foreground location pings
+  - screen kept awake while online or on a trip
   - offers with countdown, accept/reject
   - arrived/start/complete
   - rider name/phone

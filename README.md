@@ -34,6 +34,7 @@ Key parts of the system:
 - Apply as a driver and view pending or verified status
 - Add and remove vehicles
 - Go online or offline with foreground location sharing
+- Screen kept awake while online or on a trip
 - Receive trip offers with countdown and pickup ETA
 - Accept or reject offers and fall back to the active offer endpoint
 - Mark arrival, start, and complete trips

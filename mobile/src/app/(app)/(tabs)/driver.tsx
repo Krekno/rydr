@@ -4,6 +4,7 @@ import { Notice } from "@/components/ui/Notice"
 import { StatusPill } from "@/components/ui/StatusPill"
 import { useSession } from "@/contexts/SessionContext"
 import { setDriverStatus } from "@/features/driver/api"
+import { DriverKeepAwake } from "@/features/driver/DriverKeepAwake"
 import { OfferCard } from "@/features/driver/OfferCard"
 import { useDriverLocationPinger } from "@/features/driver/useDriverLocationPinger"
 import { setDriverOffline } from "@/features/location/api"
@@ -211,6 +212,7 @@ export default function DriverScreen() {
 
 	return (
 		<SafeAreaView style={styles.safeArea} edges={["top"]}>
+			{isOnline ? <DriverKeepAwake /> : null}
 			<ScrollView
 				contentContainerStyle={styles.container}
 				showsVerticalScrollIndicator={false}
@@ -351,7 +353,7 @@ export default function DriverScreen() {
 								{driverProfile.vehicles.length === 1 ? "" : "s"} on file
 							</Text>
 							<Text style={styles.hint}>
-								Location is shared while this screen is open and you are online.
+								The screen stays awake and location is shared while you are online.
 							</Text>
 						</View>
 					</View>
