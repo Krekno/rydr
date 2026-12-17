@@ -1,3 +1,4 @@
+import { DEMO } from "@/lib/demo"
 import { useSession } from "@/contexts/SessionContext"
 import { WS_URL } from "@/lib/config"
 import { AppError } from "@/lib/errors"
@@ -30,7 +31,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
 	const [lastError, setLastError] = useState<string | null>(null)
 
 	const client = useMemo(() => {
-		if (!isAuthenticated) {
+		if (DEMO || !isAuthenticated) {
 			return null
 		}
 

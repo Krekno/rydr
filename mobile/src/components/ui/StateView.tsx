@@ -3,7 +3,7 @@ import { Ionicons } from "@expo/vector-icons"
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native"
 import { Button } from "./Button"
 
-export function LoadingState({ message = "Loading…" }: { message?: string }) {
+export function LoadingState({ message = "Yükleniyor…" }: { message?: string }) {
 	return (
 		<View style={styles.container}>
 			<ActivityIndicator color={colors.text} />
@@ -21,11 +21,13 @@ export function ErrorState({
 }) {
 	return (
 		<View style={styles.container}>
-			<Ionicons name="alert-circle-outline" size={30} color={colors.danger} />
-			<Text style={styles.title}>Something went wrong</Text>
+			<View style={styles.iconCircle}>
+				<Ionicons name="alert-circle" size={26} color={colors.danger} />
+			</View>
+			<Text style={styles.title}>Bir sorun oluştu</Text>
 			<Text style={styles.body}>{message}</Text>
 			{onRetry ? (
-				<Button title="Try again" onPress={onRetry} variant="secondary" size="sm" />
+				<Button title="Tekrar dene" onPress={onRetry} variant="secondary" size="sm" />
 			) : null}
 		</View>
 	)
@@ -42,7 +44,9 @@ export function EmptyState({
 }) {
 	return (
 		<View style={styles.container}>
-			<Ionicons name={icon} size={32} color={colors.subtle} />
+			<View style={styles.iconCircleMuted}>
+				<Ionicons name={icon} size={26} color={colors.text} />
+			</View>
 			<Text style={styles.title}>{title}</Text>
 			<Text style={styles.body}>{message}</Text>
 		</View>
@@ -56,6 +60,22 @@ const styles = StyleSheet.create({
 		gap: spacing.sm,
 		paddingVertical: spacing.xxxl,
 		paddingHorizontal: spacing.xxl
+	},
+	iconCircle: {
+		width: 52,
+		height: 52,
+		borderRadius: 26,
+		backgroundColor: colors.dangerSoft,
+		alignItems: "center",
+		justifyContent: "center"
+	},
+	iconCircleMuted: {
+		width: 52,
+		height: 52,
+		borderRadius: 26,
+		backgroundColor: colors.surfaceSubtle,
+		alignItems: "center",
+		justifyContent: "center"
 	},
 	title: {
 		fontSize: typography.heading,

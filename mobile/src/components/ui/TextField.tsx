@@ -15,6 +15,7 @@ interface TextFieldProps extends TextInputProps {
 	error?: string | null
 	containerStyle?: StyleProp<ViewStyle>
 	trailing?: ReactNode
+	leading?: ReactNode
 }
 
 export function TextField({
@@ -23,6 +24,7 @@ export function TextField({
 	style,
 	containerStyle,
 	trailing,
+	leading,
 	onFocus,
 	onBlur,
 	...props
@@ -49,6 +51,7 @@ export function TextField({
 					error && styles.inputError
 				]}
 			>
+				{leading ? <View style={styles.leading}>{leading}</View> : null}
 				<TextInput
 					placeholderTextColor={colors.subtle}
 					style={[styles.input, style]}
@@ -70,26 +73,30 @@ const styles = StyleSheet.create({
 	label: {
 		fontSize: typography.label,
 		fontWeight: "600",
-		color: colors.muted
+		color: colors.text
 	},
 	inputRow: {
 		flexDirection: "row",
 		alignItems: "center",
-		borderWidth: 1,
-		borderColor: colors.inputBorder,
+		borderWidth: 2,
+		borderColor: "transparent",
 		borderRadius: radius.md,
 		backgroundColor: colors.inputBackground
 	},
 	inputFocused: {
-		borderColor: colors.primary
+		borderColor: colors.primary,
+		backgroundColor: colors.surface
 	},
 	inputError: {
 		borderColor: colors.danger
 	},
+	leading: {
+		paddingLeft: 14
+	},
 	input: {
 		flex: 1,
 		paddingHorizontal: 14,
-		paddingVertical: 13,
+		paddingVertical: 14,
 		fontSize: 16,
 		color: colors.text
 	},

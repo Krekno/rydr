@@ -1,3 +1,4 @@
+import { DEMO } from "@/lib/demo"
 import api from "@/lib/api"
 import { toAppError } from "@/lib/errors"
 import { queryClient } from "@/lib/queryClient"
@@ -39,10 +40,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 	const [isLoading, setIsLoading] = useState(true)
 
 	const loadProfile = useCallback(async () => {
-		const [userResponse, driver] = await Promise.all([
-			api.get<User>("/api/users/me"),
-			fetchDriverProfile()
-		])
+		const userResponse = await api.get<User>("/api/users/me")
+		const driver = userResponse.data.role === "ROLE_DRIVER" ? await fetchDriverProfile() : null
 
 		setUser(userResponse.data)
 		setDriverProfile(driver)
@@ -51,7 +50,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 	}, [])
 
 	const clearSession = useCallback(async () => {
-		await tokenStorage.clear()
+		if (!DEMO) await tokenStorage.clear()
 		queryClient.clear()
 		setUser(null)
 		setDriverProfile(null)
@@ -61,6 +60,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 		let active = true
 
 		async function restoreSession() {
+			if (DEMO) {
+				setIsLoading(false)
+				return
+			}
 			try {
 				const refreshToken = await tokenStorage.getRefreshToken()
 				if (!refreshToken) {
@@ -94,8 +97,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 	}, [])
 
 	async function signIn(accessToken: string, refreshToken: string) {
-		await tokenStorage.setAccessToken(accessToken)
-		await tokenStorage.setRefreshToken(refreshToken)
+		if (!DEMO) {
+			await tokenStorage.setAccessToken(accessToken)
+			await tokenStorage.setRefreshToken(refreshToken)
+		}
 
 		try {
 			await loadProfile()
@@ -126,7 +131,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 				isLoading,
 				user,
 				driverProfile,
-				isDriver: driverProfile !== null,
+				isDriver: user?.role === "ROLE_DRIVER",
 				signIn,
 				signOut,
 				refreshProfile

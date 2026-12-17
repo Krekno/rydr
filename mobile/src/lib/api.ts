@@ -1,3 +1,5 @@
+import { DEMO } from "@/lib/demo"
+import { demoAdapter } from "./demoApi"
 import {
 	API_CONFIGURATION_ERROR,
 	API_URL,
@@ -32,6 +34,11 @@ function isAuthEndpoint(url: string | undefined): boolean {
 }
 
 api.interceptors.request.use(async (config) => {
+	if (DEMO) {
+		config.adapter = demoAdapter
+		return config
+	}
+
 	if (!IS_API_CONFIGURED) {
 		return Promise.reject(new AppError(API_CONFIGURATION_ERROR))
 	}

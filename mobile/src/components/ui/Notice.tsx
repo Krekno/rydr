@@ -9,19 +9,19 @@ const toneConfig: Record<
 	{ icon: keyof typeof Ionicons.glyphMap; color: string; background: string }
 > = {
 	error: {
-		icon: "alert-circle-outline",
+		icon: "alert-circle",
 		color: colors.danger,
-		background: "#FBEFEE"
+		background: colors.dangerSoft
 	},
 	success: {
-		icon: "checkmark-circle-outline",
+		icon: "checkmark-circle",
 		color: colors.success,
-		background: "#ECF5EF"
+		background: colors.successSoft
 	},
 	info: {
-		icon: "information-circle-outline",
-		color: colors.muted,
-		background: colors.surfaceMuted
+		icon: "information-circle",
+		color: colors.accentBlue,
+		background: colors.accentBlueSoft
 	}
 }
 
@@ -55,6 +55,6 @@ const styles = StyleSheet.create({
 		flex: 1,
 		fontSize: typography.label,
 		lineHeight: 19,
-		fontWeight: "500"
+		fontWeight: "600"
 	}
 })

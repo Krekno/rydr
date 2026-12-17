@@ -28,21 +28,21 @@ const driver: DriverProfile = {
 }
 
 describe("DriverCard", () => {
-	test("shows the assigned driver, rating, vehicle, and phone", async () => {
-		const { getByText } = await render(<DriverCard driver={driver} />)
+	test("shows the assigned driver, vehicle, and phone", async () => {
+		const { getByText, queryByText } = await render(<DriverCard driver={driver} />)
 
 		getByText("Ada Driver")
-		getByText("4.9 · 12 ratings")
+		expect(queryByText(/4\.9|puan|★/)).toBeNull()
 		getByText("Toyota Corolla")
 		getByText("White · 34ABC123")
 		getByText("+90 5551112233")
 	})
 
-	test("labels a driver without ratings as new", async () => {
-		const { getByText } = await render(
+	test("does not show a rating placeholder", async () => {
+		const { queryByText } = await render(
 			<DriverCard driver={{ ...driver, ratingAverage: 5, ratingCount: 0 }} />
 		)
 
-		getByText("New driver")
+		expect(queryByText("Yeni sürücü")).toBeNull()
 	})
 })

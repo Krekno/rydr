@@ -1,37 +1,47 @@
-import { colors, spacing, typography } from "@/theme/tokens"
+import { colors, shadows } from "@/theme/tokens"
 import { Ionicons } from "@expo/vector-icons"
-import { Pressable, StyleSheet, Text } from "react-native"
+import { Pressable, StyleSheet } from "react-native"
 
-export function BackButton({ onPress }: { onPress: () => void }) {
+export function BackButton({
+	onPress,
+	floating = false
+}: {
+	onPress: () => void
+	floating?: boolean
+}) {
 	return (
 		<Pressable
 			accessibilityRole="button"
-			accessibilityLabel="Go back"
+			accessibilityLabel="Geri dön"
 			hitSlop={8}
 			onPress={onPress}
-			style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+			style={({ pressed }) => [
+				styles.button,
+				floating && styles.floating,
+				pressed && styles.pressed
+			]}
 		>
-			<Ionicons name="chevron-back" size={20} color={colors.text} />
-			<Text style={styles.label}>Back</Text>
+			<Ionicons name="arrow-back" size={20} color={colors.text} />
 		</Pressable>
 	)
 }
 
 const styles = StyleSheet.create({
 	button: {
-		flexDirection: "row",
+		width: 44,
+		height: 44,
+		borderRadius: 22,
+		backgroundColor: colors.surfaceSubtle,
 		alignItems: "center",
-		alignSelf: "flex-start",
-		minHeight: 44,
-		gap: 2,
-		paddingRight: spacing.sm
+		justifyContent: "center"
+	},
+	floating: {
+		backgroundColor: colors.surface,
+		borderWidth: 1,
+		borderColor: colors.border,
+		...shadows.floating
 	},
 	pressed: {
-		opacity: 0.55
-	},
-	label: {
-		fontSize: typography.body,
-		fontWeight: "500",
-		color: colors.text
+		opacity: 0.65
 	}
 })

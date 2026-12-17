@@ -1,3 +1,4 @@
+import { useSession } from "@/contexts/SessionContext"
 import { BackButton } from "@/components/ui/BackButton"
 import { Button } from "@/components/ui/Button"
 import { Card } from "@/components/ui/Card"
@@ -7,7 +8,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/ui/StateView"
 import { TextField } from "@/components/ui/TextField"
 import { addVehicle, deleteVehicle, getVehicles } from "@/features/driver/api"
 import { errorMessage } from "@/lib/errors"
-import { colors, spacing, typography } from "@/theme/tokens"
+import { colors, radius, spacing, typography } from "@/theme/tokens"
 import { Ionicons } from "@expo/vector-icons"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { router, useFocusEffect } from "expo-router"
@@ -19,6 +20,7 @@ const VEHICLES_KEY = ["driver", "vehicles"] as const
 
 export default function VehiclesScreen() {
 	const queryClient = useQueryClient()
+	const { refreshProfile } = useSession()
 	const vehiclesQuery = useQuery({
 		queryKey: VEHICLES_KEY,
 		queryFn: getVehicles
@@ -40,7 +42,7 @@ export default function VehiclesScreen() {
 			setYear("")
 			setColor("")
 			setLicensePlate("")
-			await queryClient.invalidateQueries({ queryKey: VEHICLES_KEY })
+			await Promise.all([queryClient.invalidateQueries({ queryKey: VEHICLES_KEY }), refreshProfile()])
 		},
 		onError: (mutationError) => setError(errorMessage(mutationError))
 	})
@@ -48,7 +50,7 @@ export default function VehiclesScreen() {
 	const remove = useMutation({
 		mutationFn: deleteVehicle,
 		onSuccess: async () => {
-			await queryClient.invalidateQueries({ queryKey: VEHICLES_KEY })
+			await Promise.all([queryClient.invalidateQueries({ queryKey: VEHICLES_KEY }), refreshProfile()])
 		},
 		onError: (mutationError) => setError(errorMessage(mutationError))
 	})
@@ -63,7 +65,7 @@ export default function VehiclesScreen() {
 		if (router.canGoBack()) {
 			router.back()
 		} else {
-			router.replace("/driver")
+			router.replace("/")
 		}
 	}
 
@@ -79,7 +81,7 @@ export default function VehiclesScreen() {
 			parsedYear < 1980 ||
 			parsedYear > new Date().getFullYear() + 1
 		) {
-			setError("Enter a valid make, model, year, color, and plate.")
+			setError("Geçerli marka, model, yıl, renk ve plaka gir.")
 			return
 		}
 
@@ -97,24 +99,66 @@ export default function VehiclesScreen() {
 		<SafeAreaView style={styles.safeArea} edges={["top"]}>
 			<View style={styles.header}>
 				<BackButton onPress={goBack} />
+				<Text style={styles.headerTitle}>Araçlarım</Text>
+				<View style={styles.headerSpacer} />
 			</View>
 
 			<KeyboardScreen contentContainerStyle={styles.container}>
-				<View style={styles.titleBlock}>
-					<Text style={styles.title}>Vehicles</Text>
-					<Text style={styles.subtitle}>
-						Manage the cars linked to your driver account.
-					</Text>
-				</View>
+				<Text style={styles.subtitle}>
+					Sürücü hesabına bağlı araçları yönet.
+				</Text>
 
 				{error ? <Notice message={error} /> : null}
 
+				{vehiclesQuery.isLoading ? (
+					<LoadingState message="Araçlar yükleniyor…" />
+				) : vehiclesQuery.isError ? (
+					<ErrorState
+						message={errorMessage(vehiclesQuery.error)}
+						onRetry={() => vehiclesQuery.refetch()}
+					/>
+				) : vehiclesQuery.data?.length ? (
+					vehiclesQuery.data.map((vehicle) => (
+						<Card key={vehicle.id}>
+							<View style={styles.vehicleHeader}>
+								<View style={styles.iconCircle}>
+									<Ionicons name="car-sport" size={20} color={colors.text} />
+								</View>
+								<View style={styles.vehicleText}>
+									<Text style={styles.cardTitle}>
+										{vehicle.make} {vehicle.model}
+									</Text>
+									<Text style={styles.muted}>
+										{vehicle.year} · {vehicle.color}
+									</Text>
+								</View>
+								<View style={styles.platePill}>
+									<Text style={styles.plate}>{vehicle.licensePlate}</Text>
+								</View>
+							</View>
+							<Button
+								title="Aracı kaldır"
+								variant="secondary"
+								size="sm"
+								loading={remove.isPending && remove.variables === vehicle.id}
+								onPress={() => remove.mutate(vehicle.id)}
+							/>
+						</Card>
+					))
+				) : (
+					<EmptyState
+						icon="car-outline"
+						title="Henüz araç yok"
+						message="Çevrimiçi olmadan önce aracını ekle."
+					/>
+				)}
+
 				<Card>
-					<Text style={styles.cardTitle}>Add vehicle</Text>
+					<Text style={styles.cardTitle}>Yeni araç ekle</Text>
 					<View style={styles.row}>
 						<TextField
 							containerStyle={styles.flex}
-							label="Make"
+							label="Marka"
 							placeholder="Toyota"
 							value={make}
 							onChangeText={setMake}
@@ -130,7 +174,7 @@ export default function VehiclesScreen() {
 					<View style={styles.row}>
 						<TextField
 							containerStyle={styles.flex}
-							label="Year"
+							label="Yıl"
 							placeholder="2022"
 							value={year}
 							onChangeText={setYear}
@@ -139,67 +183,26 @@ export default function VehiclesScreen() {
 						/>
 						<TextField
 							containerStyle={styles.flex}
-							label="Color"
-							placeholder="White"
+							label="Renk"
+							placeholder="Beyaz"
 							value={color}
 							onChangeText={setColor}
 						/>
 					</View>
 					<TextField
-						label="License plate"
+						label="Plaka"
 						placeholder="34 ABC 123"
 						value={licensePlate}
 						onChangeText={setLicensePlate}
 						autoCapitalize="characters"
 					/>
 					<Button
-						title="Add vehicle"
-						icon="add-outline"
+						title="Araç ekle"
+						icon="add"
 						onPress={submit}
 						loading={add.isPending}
 					/>
 				</Card>
-
-				{vehiclesQuery.isLoading ? (
-					<LoadingState message="Loading vehicles…" />
-				) : vehiclesQuery.isError ? (
-					<ErrorState
-						message={errorMessage(vehiclesQuery.error)}
-						onRetry={() => vehiclesQuery.refetch()}
-					/>
-				) : vehiclesQuery.data?.length ? (
-					vehiclesQuery.data.map((vehicle) => (
-						<Card key={vehicle.id}>
-							<View style={styles.vehicleHeader}>
-								<View style={styles.iconCircle}>
-									<Ionicons name="car-outline" size={18} color={colors.text} />
-								</View>
-								<View style={styles.vehicleText}>
-									<Text style={styles.cardTitle}>
-										{vehicle.make} {vehicle.model}
-									</Text>
-									<Text style={styles.muted}>
-										{vehicle.year} · {vehicle.color}
-									</Text>
-								</View>
-								<Text style={styles.plate}>{vehicle.licensePlate}</Text>
-							</View>
-							<Button
-								title="Delete vehicle"
-								variant="secondary"
-								size="sm"
-								loading={remove.isPending && remove.variables === vehicle.id}
-								onPress={() => remove.mutate(vehicle.id)}
-							/>
-						</Card>
-					))
-				) : (
-					<EmptyState
-						icon="car-outline"
-						title="No vehicles"
-						message="Add a vehicle before going online."
-					/>
-				)}
 			</KeyboardScreen>
 		</SafeAreaView>
 	)
@@ -211,22 +214,26 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.background
 	},
 	header: {
-		paddingHorizontal: spacing.xxl,
-		paddingTop: spacing.xs
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "space-between",
+		paddingHorizontal: spacing.lg,
+		paddingVertical: spacing.sm,
+		borderBottomWidth: 1,
+		borderBottomColor: colors.border
+	},
+	headerTitle: {
+		fontSize: 18,
+		fontWeight: "700",
+		color: colors.text
+	},
+	headerSpacer: {
+		width: 44
 	},
 	container: {
-		padding: spacing.xxl,
+		padding: spacing.xl,
 		gap: spacing.lg,
 		paddingBottom: 48
-	},
-	titleBlock: {
-		gap: spacing.xs
-	},
-	title: {
-		fontSize: typography.title,
-		fontWeight: "700",
-		letterSpacing: -0.5,
-		color: colors.text
 	},
 	subtitle: {
 		fontSize: typography.body,
@@ -234,7 +241,7 @@ const styles = StyleSheet.create({
 		color: colors.muted
 	},
 	cardTitle: {
-		fontSize: typography.heading,
+		fontSize: 18,
 		fontWeight: "700",
 		color: colors.text
 	},
@@ -251,10 +258,10 @@ const styles = StyleSheet.create({
 		gap: spacing.md
 	},
 	iconCircle: {
-		width: 36,
-		height: 36,
-		borderRadius: 18,
-		backgroundColor: colors.surfaceMuted,
+		width: 42,
+		height: 42,
+		borderRadius: radius.md,
+		backgroundColor: colors.surfaceSubtle,
 		alignItems: "center",
 		justifyContent: "center"
 	},
@@ -266,10 +273,18 @@ const styles = StyleSheet.create({
 		fontSize: typography.label,
 		color: colors.muted
 	},
+	platePill: {
+		backgroundColor: colors.surfaceSubtle,
+		paddingHorizontal: 10,
+		paddingVertical: 6,
+		borderRadius: radius.sm,
+		borderWidth: 1,
+		borderColor: colors.inputBorder
+	},
 	plate: {
-		fontSize: typography.label,
-		fontWeight: "700",
+		fontSize: 12,
+		fontWeight: "800",
 		color: colors.text,
-		letterSpacing: 0.5
+		letterSpacing: 0.6
 	}
 })

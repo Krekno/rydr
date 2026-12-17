@@ -5,6 +5,6 @@ describe("StatusPill", () => {
 	test("humanizes trip statuses", async () => {
 		const { getByText } = await render(<StatusPill status="NO_DRIVER_AVAILABLE" />)
 
-		getByText("NO DRIVER AVAILABLE")
+		getByText("Sürücü bulunamadı")
 	})
 })

@@ -1,20 +1,25 @@
+import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useSession } from "@/contexts/SessionContext"
 import { colors } from "@/theme/tokens"
 import { Ionicons } from "@expo/vector-icons"
 import { Tabs } from "expo-router"
 
 export default function AppLayout() {
+	const bottom = Math.max(8, useSafeAreaInsets().bottom)
 	const { isDriver } = useSession()
 
 	return (
 		<Tabs
 			screenOptions={{
 				headerShown: false,
-				tabBarActiveTintColor: colors.text,
+				tabBarActiveTintColor: colors.primary,
 				tabBarInactiveTintColor: colors.subtle,
 				tabBarStyle: {
 					backgroundColor: colors.surface,
-					borderTopColor: colors.border
+					borderTopColor: colors.border,
+					height: 54 + bottom,
+					paddingTop: 6,
+					paddingBottom: bottom
 				},
 				tabBarLabelStyle: {
 					fontSize: 11,
@@ -25,11 +30,11 @@ export default function AppLayout() {
 			<Tabs.Screen
 				name="index"
 				options={{
-					title: "Ride",
+					title: isDriver ? "Sürücü paneli" : "Ana sayfa",
 					tabBarIcon: ({ color, focused }) => (
 						<Ionicons
-							name={focused ? "car" : "car-outline"}
-							size={23}
+							name={focused ? "home" : "home-outline"}
+							size={22}
 							color={String(color)}
 						/>
 					)
@@ -38,25 +43,11 @@ export default function AppLayout() {
 			<Tabs.Screen
 				name="trips"
 				options={{
-					title: "Trips",
+					title: isDriver ? "Kazançlar" : "Yolculuklar",
 					tabBarIcon: ({ color, focused }) => (
 						<Ionicons
-							name={focused ? "time" : "time-outline"}
-							size={23}
-							color={String(color)}
-						/>
-					)
-				}}
-			/>
-			<Tabs.Screen
-				name="driver"
-				options={{
-					title: "Drive",
-					href: isDriver ? "/driver" : null,
-					tabBarIcon: ({ color, focused }) => (
-						<Ionicons
-							name={focused ? "navigate" : "navigate-outline"}
-							size={23}
+							name={focused ? "receipt" : "receipt-outline"}
+							size={22}
 							color={String(color)}
 						/>
 					)
@@ -65,11 +56,11 @@ export default function AppLayout() {
 			<Tabs.Screen
 				name="profile"
 				options={{
-					title: "Profile",
+					title: "Hesabım",
 					tabBarIcon: ({ color, focused }) => (
 						<Ionicons
 							name={focused ? "person" : "person-outline"}
-							size={23}
+							size={22}
 							color={String(color)}
 						/>
 					)

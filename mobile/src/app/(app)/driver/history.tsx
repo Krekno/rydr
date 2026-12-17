@@ -1,15 +1,17 @@
+import { placeName } from "@/lib/demo"
 import { BackButton } from "@/components/ui/BackButton"
-import { Button } from "@/components/ui/Button"
 import { Card } from "@/components/ui/Card"
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/StateView"
 import { StatusPill } from "@/components/ui/StatusPill"
 import { useDriverTripHistory } from "@/features/trips/queries"
 import { errorMessage } from "@/lib/errors"
-import { colors, spacing, typography } from "@/theme/tokens"
+import { colors, radius, spacing, typography } from "@/theme/tokens"
+import { Ionicons } from "@expo/vector-icons"
 import { router, useFocusEffect } from "expo-router"
 import { useCallback } from "react"
 import {
 	FlatList,
+	Pressable,
 	RefreshControl,
 	StyleSheet,
 	Text,
@@ -18,7 +20,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context"
 
 function formatDate(value: string): string {
-	return new Date(value).toLocaleString(undefined, {
+	return new Date(value).toLocaleString("tr-TR", {
 		day: "2-digit",
 		month: "short",
 		hour: "2-digit",
@@ -41,7 +43,7 @@ export default function DriverHistoryScreen() {
 		if (router.canGoBack()) {
 			router.back()
 		} else {
-			router.replace("/driver")
+			router.replace("/")
 		}
 	}
 
@@ -49,15 +51,12 @@ export default function DriverHistoryScreen() {
 		<SafeAreaView style={styles.safeArea} edges={["top"]}>
 			<View style={styles.header}>
 				<BackButton onPress={goBack} />
-			</View>
-
-			<View style={styles.titleBlock}>
-				<Text style={styles.title}>Driver history</Text>
-				<Text style={styles.subtitle}>Trips you have driven</Text>
+				<Text style={styles.headerTitle}>Sürüşlerim</Text>
+				<View style={styles.headerSpacer} />
 			</View>
 
 			{history.isLoading ? (
-				<LoadingState message="Loading driver trips…" />
+				<LoadingState message="Sürüşler yükleniyor…" />
 			) : history.isError ? (
 				<ErrorState
 					message={errorMessage(history.error)}
@@ -81,33 +80,40 @@ export default function DriverHistoryScreen() {
 					ListEmptyComponent={
 						<EmptyState
 							icon="car-outline"
-							title="No driver trips yet"
-							message="Completed and cancelled driver trips will appear here."
+							title="Henüz tamamlanan sürüş yok"
+							message="Kabul ettiğin sürüşler burada görünecek."
 						/>
 					}
 					renderItem={({ item }) => (
-						<Card>
-							<View style={styles.row}>
-								<StatusPill status={item.status} />
-								<Text style={styles.fare}>
-									{Number(item.fare).toFixed(2)} TRY
-								</Text>
-							</View>
-							<Text style={styles.date}>{formatDate(item.createdAt)}</Text>
-							<Text style={styles.muted}>Trip {item.id.slice(0, 8)}</Text>
-							<Button
-								title="Open trip"
-								icon="arrow-forward"
-								variant="secondary"
-								size="sm"
-								onPress={() =>
-									router.push({
-										pathname: "/trip/[id]",
-										params: { id: item.id }
-									})
-								}
-							/>
-						</Card>
+						<Pressable
+							style={({ pressed }) => pressed && styles.pressed}
+							onPress={() =>
+								router.push({
+									pathname: "/trip/[id]",
+									params: { id: item.id }
+								})
+							}
+						>
+							<Card>
+								<View style={styles.row}>
+									<View style={styles.thumb}>
+										<Ionicons name="navigate" size={20} color={colors.text} />
+									</View>
+									<View style={styles.metaCol}>
+										<Text style={styles.tripTitle}>
+											{placeName(item.destinationLatitude, item.destinationLongitude).split(",")[0]}
+										</Text>
+										<Text style={styles.date}>{formatDate(item.createdAt)}</Text>
+									</View>
+									<View style={styles.rightCol}>
+										<Text style={styles.fare}>
+											{Number(item.fare).toFixed(2)} ₺
+										</Text>
+										<StatusPill status={item.status} />
+									</View>
+								</View>
+							</Card>
+						</Pressable>
 					)}
 				/>
 			)}
@@ -121,46 +127,63 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.background
 	},
 	header: {
-		paddingHorizontal: spacing.xxl,
-		paddingTop: spacing.xs
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "space-between",
+		paddingHorizontal: spacing.lg,
+		paddingVertical: spacing.sm,
+		borderBottomWidth: 1,
+		borderBottomColor: colors.border
 	},
-	titleBlock: {
-		paddingHorizontal: spacing.xxl,
-		paddingTop: spacing.sm,
-		paddingBottom: spacing.sm,
-		gap: spacing.xs
-	},
-	title: {
-		fontSize: typography.title,
+	headerTitle: {
+		fontSize: 18,
 		fontWeight: "700",
-		letterSpacing: -0.5,
 		color: colors.text
 	},
-	subtitle: {
-		fontSize: typography.body,
-		color: colors.muted
+	headerSpacer: {
+		width: 44
 	},
 	list: {
-		padding: spacing.xxl,
+		padding: spacing.xl,
 		gap: spacing.md,
 		paddingBottom: 40
 	},
+	pressed: {
+		opacity: 0.72
+	},
 	row: {
 		flexDirection: "row",
-		justifyContent: "space-between",
-		alignItems: "center"
+		alignItems: "center",
+		gap: spacing.md
 	},
-	fare: {
-		fontSize: typography.body,
+	thumb: {
+		width: 44,
+		height: 44,
+		borderRadius: radius.md,
+		backgroundColor: colors.surfaceSubtle,
+		alignItems: "center",
+		justifyContent: "center"
+	},
+	metaCol: {
+		flex: 1,
+		gap: 2
+	},
+	tripTitle: {
+		fontSize: 15,
 		fontWeight: "700",
 		color: colors.text
 	},
-	date: {
-		fontSize: typography.label,
-		color: colors.subtle
+	rightCol: {
+		alignItems: "flex-end",
+		gap: 6
 	},
-	muted: {
-		fontSize: typography.label,
-		color: colors.muted
+	fare: {
+		fontSize: 15,
+		fontWeight: "800",
+		color: colors.text
+	},
+	date: {
+		fontSize: typography.caption,
+		color: colors.subtle
 	}
 })

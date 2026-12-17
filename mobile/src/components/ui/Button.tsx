@@ -9,7 +9,7 @@ import {
 	type ViewStyle
 } from "react-native"
 
-type Variant = "primary" | "secondary" | "danger" | "ghost"
+type Variant = "primary" | "secondary" | "danger" | "ghost" | "blue"
 type Size = "md" | "sm"
 
 interface ButtonProps {
@@ -35,7 +35,9 @@ export function Button({
 }: ButtonProps) {
 	const isDisabled = disabled || loading
 	const foreground =
-		variant === "primary" || variant === "danger" ? colors.primaryText : colors.text
+		variant === "primary" || variant === "danger" || variant === "blue"
+			? colors.primaryText
+			: colors.text
 
 	return (
 		<Pressable
@@ -87,22 +89,23 @@ const styles = StyleSheet.create({
 		gap: spacing.sm
 	},
 	md: {
-		minHeight: 52,
+		minHeight: 54,
 		paddingVertical: 15,
 		paddingHorizontal: spacing.lg
 	},
 	sm: {
-		minHeight: 42,
-		paddingVertical: 10,
+		minHeight: 40,
+		paddingVertical: 9,
 		paddingHorizontal: spacing.md
 	},
 	primary: {
 		backgroundColor: colors.primary
 	},
 	secondary: {
-		backgroundColor: colors.surface,
-		borderWidth: 1,
-		borderColor: colors.inputBorder
+		backgroundColor: colors.surfaceSubtle
+	},
+	blue: {
+		backgroundColor: colors.accentBlue
 	},
 	danger: {
 		backgroundColor: colors.danger
@@ -115,20 +118,25 @@ const styles = StyleSheet.create({
 		opacity: 0.45
 	},
 	pressed: {
-		opacity: 0.72
+		opacity: 0.78
 	},
 	text: {
 		fontSize: 16,
-		fontWeight: "600"
+		fontWeight: "700",
+		letterSpacing: -0.2
 	},
 	smallText: {
-		fontSize: 14
+		fontSize: 14,
+		fontWeight: "600"
 	},
 	primaryText: {
 		color: colors.primaryText
 	},
 	secondaryText: {
 		color: colors.text
+	},
+	blueText: {
+		color: colors.primaryText
 	},
 	dangerText: {
 		color: colors.primaryText

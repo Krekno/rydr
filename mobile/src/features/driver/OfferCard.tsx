@@ -1,11 +1,10 @@
 import { Button } from "@/components/ui/Button"
-import { Card } from "@/components/ui/Card"
+import type { DriverOfferEvent } from "@/features/realtime/hooks"
 import { formatDuration } from "@/lib/geo"
+import { colors, radius, shadows, spacing, typography } from "@/theme/tokens"
 import { Ionicons } from "@expo/vector-icons"
 import { useEffect, useState } from "react"
-import { StyleSheet, Text, View } from "react-native"
-import { colors, radius, spacing, typography } from "@/theme/tokens"
-import type { DriverOfferEvent } from "@/features/realtime/hooks"
+import { Pressable, StyleSheet, Text, View } from "react-native"
 import { remainingSeconds } from "./time"
 
 export function OfferCard({
@@ -40,123 +39,181 @@ export function OfferCard({
 	}
 
 	const urgent = seconds <= 5
+	const progressPct = Math.min(100, Math.max(5, Math.round((seconds / 20) * 100)))
 
 	return (
-		<Card>
+		<View style={styles.sheet}>
 			<View style={styles.header}>
-				<View style={styles.icon}>
-					<Ionicons name="car-outline" size={22} color={colors.text} />
+				<View style={styles.badge}>
+					<Ionicons name="car-sport" size={16} color={colors.primaryText} />
+					<Text style={styles.badgeText}>rydrX</Text>
 				</View>
-				<View style={styles.titleBlock}>
-					<Text style={styles.eyebrow}>NEW OFFER</Text>
-					<Text style={styles.title}>Trip request</Text>
-				</View>
+
 				<View style={[styles.countdown, urgent && styles.countdownUrgent]}>
+					<Ionicons
+						name="time"
+						size={13}
+						color={urgent ? colors.danger : colors.primaryText}
+					/>
 					<Text style={[styles.countdownText, urgent && styles.countdownTextUrgent]}>
-						{seconds}s
+						{seconds}sn
 					</Text>
 				</View>
+
+				<Pressable
+					accessibilityRole="button"
+					accessibilityLabel="Reddet"
+					disabled={busy}
+					onPress={onReject}
+					style={({ pressed }) => [styles.closeBtn, pressed && styles.pressed]}
+				>
+					<Ionicons name="close" size={20} color={colors.primaryText} />
+				</Pressable>
 			</View>
 
-			<View style={styles.row}>
-				<Text style={styles.label}>Pickup ETA</Text>
-				<Text style={styles.value}>{formatDuration(offer.duration)}</Text>
+			<View style={styles.progressTrack}>
+				<View
+					style={[
+						styles.progressFill,
+						{ width: `${progressPct}%` },
+						urgent && styles.progressUrgent
+					]}
+				/>
 			</View>
-			<Text style={styles.hint}>Accepting reserves this trip for you.</Text>
+
+			<View style={styles.body}>
+				<Text style={styles.eyebrow}>YOLCULUK İSTEĞİ</Text>
+				<Text style={styles.etaTitle}>{offer.fare != null ? "₺" + offer.fare + " · " : ""}{formatDuration(offer.duration)} uzakta</Text>
+				<Text style={styles.subtitle}>
+					{offer.pickup && offer.destination ? offer.pickup + " → " + offer.destination : "Yolcunun konumuna gitmek için isteği kabul et."}
+				</Text>
+			</View>
 
 			<View style={styles.actions}>
 				<Button
-					title="Reject"
+					title="Reddet"
 					variant="secondary"
 					onPress={onReject}
 					disabled={busy}
-					style={styles.action}
+					style={styles.declineBtn}
 				/>
 				<Button
-					title="Accept"
+					title="Kabul et"
+					variant="blue"
+					icon="checkmark"
 					onPress={onAccept}
 					loading={busy}
 					disabled={busy}
-					style={styles.action}
+					style={styles.acceptBtn}
 				/>
 			</View>
-		</Card>
+		</View>
 	)
 }
 
 const styles = StyleSheet.create({
+	sheet: {
+		backgroundColor: colors.darkCard,
+		borderRadius: radius.xl,
+		padding: spacing.xl,
+		gap: spacing.md,
+		borderWidth: 1,
+		borderColor: colors.darkCardMuted,
+		...shadows.floating
+	},
 	header: {
 		flexDirection: "row",
 		alignItems: "center",
-		gap: spacing.md
+		justifyContent: "space-between",
+		gap: spacing.sm
 	},
-	icon: {
-		width: 44,
-		height: 44,
-		borderRadius: 22,
-		backgroundColor: colors.surfaceMuted,
+	badge: {
+		flexDirection: "row",
 		alignItems: "center",
-		justifyContent: "center"
+		gap: 6,
+		backgroundColor: colors.darkCardMuted,
+		paddingHorizontal: 12,
+		paddingVertical: 6,
+		borderRadius: radius.pill
 	},
-	titleBlock: {
-		flex: 1,
-		gap: spacing.xs
-	},
-	eyebrow: {
-		fontSize: 11,
+	badgeText: {
+		fontSize: 13,
 		fontWeight: "700",
-		letterSpacing: 1.4,
-		color: colors.subtle
-	},
-	title: {
-		fontSize: typography.heading,
-		fontWeight: "700",
-		color: colors.text
+		color: colors.primaryText
 	},
 	countdown: {
-		minWidth: 48,
+		flexDirection: "row",
 		alignItems: "center",
-		paddingHorizontal: spacing.sm,
-		paddingVertical: spacing.xs,
-		borderRadius: radius.pill,
-		backgroundColor: colors.surfaceMuted
+		gap: 4,
+		backgroundColor: colors.accentBlue,
+		paddingHorizontal: 12,
+		paddingVertical: 6,
+		borderRadius: radius.pill
 	},
 	countdownUrgent: {
-		backgroundColor: "#FBEFEE"
+		backgroundColor: colors.dangerSoft
 	},
 	countdownText: {
-		fontSize: typography.label,
-		fontWeight: "700",
-		color: colors.text
+		fontSize: 13,
+		fontWeight: "800",
+		color: colors.primaryText
 	},
 	countdownTextUrgent: {
 		color: colors.danger
 	},
-	row: {
-		flexDirection: "row",
-		justifyContent: "space-between",
-		alignItems: "center"
+	closeBtn: {
+		width: 36,
+		height: 36,
+		borderRadius: 18,
+		backgroundColor: colors.darkCardMuted,
+		alignItems: "center",
+		justifyContent: "center"
 	},
-	label: {
-		fontSize: typography.label,
-		color: colors.subtle
+	pressed: {
+		opacity: 0.7
 	},
-	value: {
-		fontSize: typography.body,
-		fontWeight: "600",
-		color: colors.text
+	progressTrack: {
+		height: 4,
+		borderRadius: 2,
+		backgroundColor: colors.darkCardMuted,
+		overflow: "hidden"
 	},
-	hint: {
+	progressFill: {
+		height: "100%",
+		backgroundColor: colors.accentBlue
+	},
+	progressUrgent: {
+		backgroundColor: colors.danger
+	},
+	body: {
+		gap: 4
+	},
+	eyebrow: {
+		fontSize: 11,
+		fontWeight: "700",
+		letterSpacing: 1.2,
+		color: "#9CA3AF"
+	},
+	etaTitle: {
+		fontSize: 28,
+		fontWeight: "800",
+		color: colors.primaryText,
+		letterSpacing: -0.6
+	},
+	subtitle: {
 		fontSize: typography.label,
 		lineHeight: 19,
-		color: colors.muted
+		color: "#D1D5DB"
 	},
 	actions: {
 		flexDirection: "row",
 		gap: spacing.sm,
 		marginTop: spacing.xs
 	},
-	action: {
+	declineBtn: {
 		flex: 1
+	},
+	acceptBtn: {
+		flex: 2
 	}
 })

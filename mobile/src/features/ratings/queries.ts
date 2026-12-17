@@ -16,9 +16,10 @@ export const ratingKeys = {
 	driver: (driverId: string) => ["ratings", "driver", driverId] as const
 }
 
-export function useCustomerRatings() {
+export function useCustomerRatings(enabled = true) {
 	return useQuery({
 		queryKey: ratingKeys.customer,
+		enabled,
 		queryFn: getCustomerRatings
 	})
 }

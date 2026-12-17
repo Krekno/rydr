@@ -3,7 +3,7 @@ import { Alert, Platform } from "react-native"
 export function confirmAction(
 	title: string,
 	message: string,
-	confirmLabel = "Confirm",
+	confirmLabel = "Onayla",
 	destructive = false
 ): Promise<boolean> {
 	if (Platform.OS === "web") {
@@ -15,7 +15,7 @@ export function confirmAction(
 			title,
 			message,
 			[
-				{ text: "Cancel", style: "cancel", onPress: () => resolve(false) },
+				{ text: "İptal", style: "cancel", onPress: () => resolve(false) },
 				{
 					text: confirmLabel,
 					style: destructive ? "destructive" : "default",

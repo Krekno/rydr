@@ -11,7 +11,7 @@ import {
 	isValidPassword,
 	isValidPhoneNumber
 } from "@/lib/validation"
-import { colors, spacing, typography } from "@/theme/tokens"
+import { colors, radius, spacing, typography } from "@/theme/tokens"
 import type { AuthResponse } from "@/types/auth"
 import { Ionicons } from "@expo/vector-icons"
 import { Link } from "expo-router"
@@ -34,19 +34,19 @@ export default function RegisterScreen() {
 
 	function validate(): string | null {
 		if (!firstName.trim() || !lastName.trim()) {
-			return "First and last name are required."
+			return "Ad ve soyad gerekli."
 		}
 		if (!isValidEmail(email)) {
-			return "Enter a valid email address."
+			return "Geçerli bir e-posta adresi gir."
 		}
 		if (!isValidPassword(password)) {
-			return "Password must be 8–72 characters."
+			return "Şifre 8–72 karakter olmalı."
 		}
 		if (!isValidCountryCode(countryCode)) {
-			return "Country code must look like +90."
+			return "Ülke kodunu +90 biçiminde gir."
 		}
 		if (!isValidPhoneNumber(phoneNumber)) {
-			return "Phone number must contain 7–15 digits."
+			return "Telefon numarası 7–15 rakam olmalı."
 		}
 		return null
 	}
@@ -82,9 +82,15 @@ export default function RegisterScreen() {
 	return (
 		<SafeAreaView style={styles.safeArea}>
 			<KeyboardScreen contentContainerStyle={styles.container}>
-				<Text style={styles.brand}>rydr</Text>
-				<Text style={styles.title}>Create an account.</Text>
-				<Text style={styles.subtitle}>Ride now, drive later.</Text>
+				<View style={styles.hero}>
+					<View style={styles.brandBadge}>
+						<Text style={styles.brandBadgeText}>rydr</Text>
+					</View>
+					<Text style={styles.title}>Hesabını oluştur</Text>
+					<Text style={styles.subtitle}>
+						Yolcu hesabını oluştur ve araç çağır.
+					</Text>
+				</View>
 
 				<View style={styles.form}>
 					{error ? <Notice message={error} /> : null}
@@ -92,8 +98,8 @@ export default function RegisterScreen() {
 					<View style={styles.row}>
 						<TextField
 							containerStyle={styles.half}
-							label="First name"
-							placeholder="First name"
+							label="Ad"
+							placeholder="Ad"
 							value={firstName}
 							onChangeText={setFirstName}
 							autoCapitalize="words"
@@ -101,8 +107,8 @@ export default function RegisterScreen() {
 						/>
 						<TextField
 							containerStyle={styles.half}
-							label="Last name"
-							placeholder="Last name"
+							label="Soyad"
+							placeholder="Soyad"
 							value={lastName}
 							onChangeText={setLastName}
 							autoCapitalize="words"
@@ -111,8 +117,8 @@ export default function RegisterScreen() {
 					</View>
 
 					<TextField
-						label="Email"
-						placeholder="you@example.com"
+						label="E-posta"
+						placeholder="name@example.com"
 						value={email}
 						onChangeText={setEmail}
 						keyboardType="email-address"
@@ -122,8 +128,8 @@ export default function RegisterScreen() {
 					/>
 
 					<TextField
-						label="Password"
-						placeholder="8–72 characters"
+						label="Şifre"
+						placeholder="8–72 karakter"
 						value={password}
 						onChangeText={setPassword}
 						secureTextEntry={!showPassword}
@@ -132,7 +138,7 @@ export default function RegisterScreen() {
 						trailing={
 							<Pressable
 								accessibilityRole="button"
-								accessibilityLabel={showPassword ? "Hide password" : "Show password"}
+								accessibilityLabel={showPassword ? "Şifreyi gizle" : "Şifreyi göster"}
 								hitSlop={8}
 								onPress={() => setShowPassword((visible) => !visible)}
 							>
@@ -148,7 +154,7 @@ export default function RegisterScreen() {
 					<View style={styles.row}>
 						<TextField
 							containerStyle={styles.countryCode}
-							label="Code"
+							label="Kod"
 							placeholder="+90"
 							value={countryCode}
 							onChangeText={setCountryCode}
@@ -156,7 +162,7 @@ export default function RegisterScreen() {
 						/>
 						<TextField
 							containerStyle={styles.phoneNumber}
-							label="Phone number"
+							label="Cep telefonu"
 							placeholder="555 000 00 00"
 							value={phoneNumber}
 							onChangeText={setPhoneNumber}
@@ -165,11 +171,18 @@ export default function RegisterScreen() {
 						/>
 					</View>
 
-					<Button title="Create account" onPress={handleRegister} loading={loading} />
+					<Button
+						title="Hesap oluştur"
+						icon="arrow-forward"
+						onPress={handleRegister}
+						loading={loading}
+					/>
 				</View>
 
-				<Link href="/login" style={styles.link}>
-					Already have an account? Sign in
+				<Link href="/Login" asChild>
+					<Pressable style={({ pressed }) => [styles.secondaryCta, pressed && styles.pressed]}>
+						<Text style={styles.secondaryCtaText}>Hesabın var mı? Giriş yap</Text>
+					</Pressable>
 				</Link>
 			</KeyboardScreen>
 		</SafeAreaView>
@@ -185,30 +198,39 @@ const styles = StyleSheet.create({
 		flexGrow: 1,
 		padding: spacing.xxl,
 		justifyContent: "center",
+		gap: spacing.xl,
 		paddingBottom: 48
 	},
-	brand: {
+	hero: {
+		gap: spacing.xs
+	},
+	brandBadge: {
+		alignSelf: "flex-start",
+		backgroundColor: colors.primary,
+		paddingHorizontal: 14,
+		paddingVertical: 8,
+		borderRadius: radius.md,
+		marginBottom: spacing.sm
+	},
+	brandBadgeText: {
 		fontSize: 22,
 		fontWeight: "800",
-		letterSpacing: -0.6,
-		color: colors.text,
-		marginBottom: spacing.xl
+		letterSpacing: -0.8,
+		color: colors.primaryText
 	},
 	title: {
 		fontSize: typography.title,
-		fontWeight: "700",
-		letterSpacing: -0.5,
-		color: colors.text,
-		marginBottom: spacing.xs
+		fontWeight: "800",
+		letterSpacing: -0.8,
+		color: colors.text
 	},
 	subtitle: {
 		fontSize: typography.body,
 		lineHeight: 22,
-		color: colors.muted,
-		marginBottom: spacing.xxl
+		color: colors.muted
 	},
 	form: {
-		gap: spacing.lg
+		gap: spacing.md
 	},
 	row: {
 		flexDirection: "row",
@@ -223,11 +245,19 @@ const styles = StyleSheet.create({
 	phoneNumber: {
 		flex: 1
 	},
-	link: {
-		marginTop: spacing.xl,
-		textAlign: "center",
+	secondaryCta: {
+		alignItems: "center",
+		justifyContent: "center",
+		minHeight: 48,
+		borderRadius: radius.md,
+		backgroundColor: colors.surfaceSubtle
+	},
+	secondaryCtaText: {
 		fontSize: 14,
-		fontWeight: "600",
+		fontWeight: "700",
 		color: colors.text
+	},
+	pressed: {
+		opacity: 0.72
 	}
 })

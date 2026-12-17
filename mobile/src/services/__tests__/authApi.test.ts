@@ -74,7 +74,7 @@ describe("refreshTokens", () => {
 
 		await expect(refreshTokens()).rejects.toMatchObject({
 			status: 401,
-			message: "Your session has expired. Please sign in again."
+			message: "Oturumun sona erdi. Tekrar giriş yap."
 		})
 	})
 })

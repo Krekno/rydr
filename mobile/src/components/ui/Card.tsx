@@ -1,19 +1,20 @@
-import { colors, radius, spacing } from "@/theme/tokens"
+import { colors, radius, shadows, spacing } from "@/theme/tokens"
 import type { PropsWithChildren } from "react"
-import { StyleSheet, View, type ViewStyle } from "react-native"
+import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
 
 export function Card({
 	children,
-	style
-}: PropsWithChildren<{ style?: ViewStyle | ViewStyle[] }>) {
-	return <View style={[styles.card, style]}>{children}</View>
+	style,
+	elevated = false
+}: PropsWithChildren<{ style?: StyleProp<ViewStyle>; elevated?: boolean }>) {
+	return <View style={[styles.card, elevated && shadows.subtle, style]}>{children}</View>
 }
 
 const styles = StyleSheet.create({
 	card: {
 		backgroundColor: colors.surface,
-		borderRadius: radius.xl,
-		padding: spacing.xl,
+		borderRadius: radius.lg,
+		padding: spacing.lg,
 		gap: spacing.sm,
 		borderWidth: 1,
 		borderColor: colors.border

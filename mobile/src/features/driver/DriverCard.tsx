@@ -1,18 +1,12 @@
+import { driverFor } from "@/lib/fleet"
+import { DEMO } from "@/lib/demo"
 import { Button } from "@/components/ui/Button"
 import { Card } from "@/components/ui/Card"
-import { colors, spacing, typography } from "@/theme/tokens"
+import { colors, radius, spacing, typography } from "@/theme/tokens"
 import type { DriverProfile } from "@/types/driver"
 import { Ionicons } from "@expo/vector-icons"
 import { Linking, StyleSheet, Text, View } from "react-native"
 
-function ratingLabel(driver: DriverProfile): string {
-	if (driver.ratingCount > 0 && driver.ratingAverage !== null) {
-		const label = driver.ratingCount === 1 ? "rating" : "ratings"
-		return `${driver.ratingAverage.toFixed(1)} · ${driver.ratingCount} ${label}`
-	}
-
-	return "New driver"
-}
 
 export function DriverCard({ driver }: { driver: DriverProfile }) {
 	const vehicle = driver.vehicles[0]
@@ -31,24 +25,31 @@ export function DriverCard({ driver }: { driver: DriverProfile }) {
 	}
 
 	return (
-		<Card>
-			<Text style={styles.label}>YOUR DRIVER</Text>
+		<Card style={styles.card}>
+			<View style={styles.topRow}>
+				<View style={styles.identityRow}>
+					<View style={styles.avatar}>
+						<Ionicons name="person" size={22} color={colors.primaryText} />
+					</View>
+					<View style={styles.identityText}>
+						<Text style={styles.name}>
+							{driver.firstName} {driver.lastName}
+						</Text>
+					</View>
+				</View>
 
-			<View style={styles.identityRow}>
-				<View style={styles.avatar}>
-					<Ionicons name="person" size={20} color={colors.primaryText} />
-				</View>
-				<View style={styles.identityText}>
-					<Text style={styles.name}>
-						{driver.firstName} {driver.lastName}
-					</Text>
-					<Text style={styles.meta}>{ratingLabel(driver)}</Text>
-				</View>
+				{vehicle ? (
+					<View style={styles.platePill}>
+						<Text style={styles.plateText}>{vehicle.licensePlate}</Text>
+					</View>
+				) : null}
 			</View>
 
 			{vehicle ? (
 				<View style={styles.vehicleRow}>
-					<Ionicons name="car-outline" size={20} color={colors.text} />
+					<View style={styles.carBadge}>
+						<Ionicons name={DEMO && driverFor(driver.id)?.category === 2 ? "bicycle" : "car-sport"} size={20} color={colors.text} />
+					</View>
 					<View style={styles.vehicleText}>
 						<Text style={styles.vehicle}>
 							{vehicle.make} {vehicle.model}
@@ -61,47 +62,76 @@ export function DriverCard({ driver }: { driver: DriverProfile }) {
 			) : null}
 
 			{phone ? (
-				<>
-					<Text style={styles.phone}>{phone}</Text>
-					<Button title="Call driver" variant="secondary" onPress={callDriver} />
-				</>
+				<View style={styles.phoneSection}>
+					<View style={styles.phoneRow}>
+						<Ionicons name="call-outline" size={15} color={colors.muted} />
+						<Text style={styles.phone}>{phone}</Text>
+					</View>
+					<Button
+						disabled={DEMO}
+						title="Sürücüyü ara"
+						icon="call"
+						variant="secondary"
+						size="sm"
+						onPress={callDriver}
+					/>
+				</View>
 			) : null}
 		</Card>
 	)
 }
 
 const styles = StyleSheet.create({
-	label: {
-		fontSize: 11,
-		fontWeight: "700",
-		letterSpacing: 1.5,
-		color: colors.subtle
+	card: {
+		gap: spacing.md
+	},
+	topRow: {
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "space-between",
+		gap: spacing.sm
 	},
 	identityRow: {
+		flex: 1,
 		flexDirection: "row",
 		alignItems: "center",
 		gap: spacing.md
 	},
 	avatar: {
-		width: 44,
-		height: 44,
-		borderRadius: 22,
+		width: 48,
+		height: 48,
+		borderRadius: 24,
 		backgroundColor: colors.primary,
 		alignItems: "center",
 		justifyContent: "center"
 	},
 	identityText: {
 		flex: 1,
-		gap: spacing.xs
+		gap: 2
 	},
 	name: {
-		fontSize: typography.heading,
+		fontSize: 18,
 		fontWeight: "700",
 		color: colors.text
 	},
 	meta: {
 		fontSize: typography.label,
-		color: colors.muted
+		color: colors.muted,
+		fontWeight: "500"
+	},
+	platePill: {
+		backgroundColor: colors.surfaceSubtle,
+		paddingHorizontal: 10,
+		paddingVertical: 6,
+		borderRadius: radius.sm,
+		borderWidth: 1,
+		borderColor: colors.inputBorder
+	},
+	plateText: {
+		fontSize: 13,
+		fontWeight: "800",
+		color: colors.text,
+		letterSpacing: 0.6
 	},
 	vehicleRow: {
 		flexDirection: "row",
@@ -111,14 +141,33 @@ const styles = StyleSheet.create({
 		borderTopWidth: 1,
 		borderTopColor: colors.border
 	},
+	carBadge: {
+		width: 38,
+		height: 38,
+		borderRadius: radius.sm,
+		backgroundColor: colors.surfaceSubtle,
+		alignItems: "center",
+		justifyContent: "center"
+	},
 	vehicleText: {
 		flex: 1,
-		gap: spacing.xs
+		gap: 2
 	},
 	vehicle: {
 		fontSize: typography.body,
-		fontWeight: "600",
+		fontWeight: "700",
 		color: colors.text
+	},
+	phoneSection: {
+		gap: spacing.sm,
+		paddingTop: spacing.sm,
+		borderTopWidth: 1,
+		borderTopColor: colors.border
+	},
+	phoneRow: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: 6
 	},
 	phone: {
 		fontSize: typography.body,

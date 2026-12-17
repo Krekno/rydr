@@ -23,7 +23,7 @@ describe("geo", () => {
 	test("formats distances and durations", () => {
 		expect(formatDistance(500)).toBe("500 m")
 		expect(formatDistance(1500)).toBe("1.5 km")
-		expect(formatDuration(600)).toBe("10 min")
-		expect(formatDuration(30)).toBe("1 min")
+		expect(formatDuration(600)).toBe("10 dk")
+		expect(formatDuration(30)).toBe("1 dk")
 	})
 })

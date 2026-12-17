@@ -1,3 +1,5 @@
+import { DEMO } from "@/lib/demo"
+import { driverFor } from "@/lib/fleet"
 import { BackButton } from "@/components/ui/BackButton"
 import { Button } from "@/components/ui/Button"
 import { Card } from "@/components/ui/Card"
@@ -15,46 +17,18 @@ import type { Rating } from "@/features/ratings/types"
 import { useTrip } from "@/features/trips/queries"
 import { errorMessage } from "@/lib/errors"
 import { colors, spacing, typography } from "@/theme/tokens"
+import type { Trip } from "@/types/trip"
 import { Ionicons } from "@expo/vector-icons"
 import { router, useLocalSearchParams } from "expo-router"
 import { useState } from "react"
-import { Pressable, StyleSheet, Text, View } from "react-native"
+import { StyleSheet, Text, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
-import type { Trip } from "@/types/trip"
-
-function ScorePicker({
-	score,
-	onChange
-}: {
-	score: number
-	onChange: (score: number) => void
-}) {
-	return (
-		<View style={styles.scoreRow}>
-			{[1, 2, 3, 4, 5].map((value) => (
-				<Pressable
-					key={value}
-					accessibilityRole="button"
-					accessibilityLabel={`${value} star${value === 1 ? "" : "s"}`}
-					onPress={() => onChange(value)}
-					style={({ pressed }) => [styles.scoreButton, pressed && styles.pressed]}
-				>
-					<Ionicons
-						name={value <= score ? "star" : "star-outline"}
-						size={32}
-						color={value <= score ? colors.text : colors.subtle}
-					/>
-				</Pressable>
-			))}
-		</View>
-	)
-}
 
 function RatingForm({ trip, existing }: { trip: Trip; existing: Rating | undefined }) {
 	const createRating = useCreateRating()
 	const updateRating = useUpdateRating()
 	const deleteRating = useDeleteRating()
-	const [score, setScore] = useState(existing?.score ?? 5)
+	const driver = DEMO ? driverFor(trip.driverId) : undefined
 	const [comment, setComment] = useState(existing?.comment ?? "")
 	const [error, setError] = useState<string | null>(null)
 	const [success, setSuccess] = useState<string | null>(null)
@@ -63,8 +37,13 @@ function RatingForm({ trip, existing }: { trip: Trip; existing: Rating | undefin
 		createRating.isPending || updateRating.isPending || deleteRating.isPending
 
 	function submit() {
+		if (!comment.trim()) {
+			setSuccess(null)
+			setError("Lütfen yorumunu yaz.")
+			return
+		}
 		if (!trip.driverId) {
-			setError("This trip has no assigned driver.")
+			setError("Bu yolculuğa sürücü atanmadı.")
 			return
 		}
 
@@ -73,9 +52,9 @@ function RatingForm({ trip, existing }: { trip: Trip; existing: Rating | undefin
 
 		if (existing) {
 			updateRating.mutate(
-				{ ratingId: existing.id, score, comment: comment.trim() || undefined },
+				{ ratingId: existing.id, comment: comment.trim() },
 				{
-					onSuccess: () => setSuccess("Rating updated."),
+					onSuccess: () => setSuccess("Yorumun güncellendi."),
 					onError: (mutationError) => setError(errorMessage(mutationError))
 				}
 			)
@@ -86,11 +65,10 @@ function RatingForm({ trip, existing }: { trip: Trip; existing: Rating | undefin
 			{
 				tripId: trip.id,
 				driverId: trip.driverId,
-				score,
-				comment: comment.trim() || undefined
+				comment: comment.trim()
 			},
 			{
-				onSuccess: () => setSuccess("Rating submitted."),
+				onSuccess: () => setSuccess("Yorumun gönderildi."),
 				onError: (mutationError) => setError(errorMessage(mutationError))
 			}
 		)
@@ -114,12 +92,17 @@ function RatingForm({ trip, existing }: { trip: Trip; existing: Rating | undefin
 			{error ? <Notice message={error} /> : null}
 			{success ? <Notice tone="success" message={success} /> : null}
 
-			<Card>
-				<Text style={styles.cardTitle}>Your rating</Text>
-				<ScorePicker score={score} onChange={setScore} />
+			<Card style={styles.ratingCard}>
+				<View style={styles.heroBadge}>
+					<Ionicons name={driver?.category === 2 ? "bicycle" : "car-sport"} size={26} color={colors.text} />
+				</View>
+				<Text style={styles.cardTitle}>{driver ? driver.firstName + " ile yolculuğun nasıldı?" : "Yolculuğun nasıldı?"}</Text>
+				<Text style={styles.fareHint}>{Number(trip.fare).toFixed(2)} ₺</Text>
+
+
 				<TextField
-					label="Comment"
-					placeholder="Share a note about the ride (optional)"
+					label="Yorumun"
+					placeholder="Rahat sürüş, temiz araç, iyi rota…"
 					value={comment}
 					onChangeText={setComment}
 					multiline
@@ -127,14 +110,15 @@ function RatingForm({ trip, existing }: { trip: Trip; existing: Rating | undefin
 					maxLength={1000}
 					style={styles.comment}
 				/>
+
 				<Button
-					title={existing ? "Update rating" : "Submit rating"}
+					title={existing ? "Yorumu güncelle" : "Yorumu gönder"}
 					onPress={submit}
 					loading={busy}
 				/>
 				{existing ? (
 					<Button
-						title="Delete rating"
+						title="Yorumu sil"
 						variant="secondary"
 						onPress={remove}
 						loading={deleteRating.isPending}
@@ -164,22 +148,19 @@ export default function RatingScreen() {
 		<SafeAreaView style={styles.safeArea} edges={["top"]}>
 			<View style={styles.header}>
 				<BackButton onPress={goBack} />
+				<Text style={styles.headerTitle}>Yolculuk yorumu</Text>
+				<View style={styles.headerSpacer} />
 			</View>
 
 			<KeyboardScreen contentContainerStyle={styles.container}>
-				<View style={styles.titleBlock}>
-					<Text style={styles.title}>Rate your trip</Text>
-					<Text style={styles.subtitle}>Trip {tripId?.slice(0, 8)}</Text>
-				</View>
-
 				{tripQuery.isLoading || ratingsQuery.isLoading ? (
-					<LoadingState message="Loading trip…" />
+					<LoadingState message="Yolculuk yükleniyor…" />
 				) : tripQuery.isError || !trip ? (
 					<ErrorState
 						message={
 							tripQuery.isError
 								? errorMessage(tripQuery.error)
-								: "Trip not found."
+								: "Yolculuk bulunamadı."
 						}
 						onRetry={() => tripQuery.refetch()}
 					/>
@@ -190,9 +171,9 @@ export default function RatingScreen() {
 					/>
 				) : trip.status !== "COMPLETED" ? (
 					<Card>
-						<Text style={styles.cardTitle}>Rating unavailable</Text>
+						<Text style={styles.cardTitle}>Yorum yazılamıyor</Text>
 						<Text style={styles.muted}>
-							You can rate the driver after the trip is completed.
+							Yolculuk tamamlanınca yorum yazabilirsin.
 						</Text>
 					</Card>
 				) : (
@@ -209,50 +190,64 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.background
 	},
 	header: {
-		paddingHorizontal: spacing.xxl,
-		paddingTop: spacing.xs
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "space-between",
+		paddingHorizontal: spacing.lg,
+		paddingVertical: spacing.sm,
+		borderBottomWidth: 1,
+		borderBottomColor: colors.border
+	},
+	headerTitle: {
+		fontSize: 18,
+		fontWeight: "700",
+		color: colors.text
+	},
+	headerSpacer: {
+		width: 44
 	},
 	container: {
-		padding: spacing.xxl,
+		padding: spacing.xl,
 		gap: spacing.lg,
 		paddingBottom: 48
 	},
-	titleBlock: {
-		gap: spacing.xs
+	ratingCard: {
+		gap: spacing.md,
+		paddingVertical: spacing.xl
 	},
-	title: {
-		fontSize: typography.title,
-		fontWeight: "700",
-		letterSpacing: -0.5,
-		color: colors.text
-	},
-	subtitle: {
-		fontSize: typography.body,
-		color: colors.muted
+	heroBadge: {
+		width: 56,
+		height: 56,
+		borderRadius: 28,
+		backgroundColor: colors.surfaceSubtle,
+		alignItems: "center",
+		justifyContent: "center",
+		alignSelf: "center"
 	},
 	cardTitle: {
-		fontSize: typography.heading,
-		fontWeight: "700",
-		color: colors.text
+		fontSize: 22,
+		fontWeight: "800",
+		color: colors.text,
+		textAlign: "center"
+	},
+	fareHint: {
+		fontSize: 14,
+		fontWeight: "600",
+		color: colors.muted,
+		textAlign: "center"
 	},
 	muted: {
 		fontSize: typography.body,
 		lineHeight: 21,
 		color: colors.muted
 	},
-	scoreRow: {
-		flexDirection: "row",
-		justifyContent: "center",
-		gap: spacing.sm
-	},
-	scoreButton: {
-		padding: spacing.sm
-	},
-	pressed: {
-		opacity: 0.5
+	pickerWrap: {
+		alignItems: "center",
+		gap: spacing.xs,
+		paddingVertical: spacing.sm
 	},
 	comment: {
-		minHeight: 96,
+		minHeight: 92,
 		textAlignVertical: "top"
 	}
 })

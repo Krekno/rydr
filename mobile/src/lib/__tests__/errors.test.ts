@@ -38,7 +38,7 @@ describe("toAppError", () => {
 		const error = toAppError(axiosError(undefined, undefined))
 
 		expect(error.status).toBe(0)
-		expect(error.message).toContain("Cannot reach the server")
+		expect(error.message).toContain("Sunucuya ulaşılamıyor")
 	})
 
 	test("keeps existing AppError instances", () => {

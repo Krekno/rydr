@@ -38,7 +38,7 @@ let requestChain: Promise<void> = Promise.resolve()
 function requestHeaders(): Record<string, string> {
 	const headers: Record<string, string> = {
 		Accept: "application/json",
-		"Accept-Language": "en"
+		"Accept-Language": "tr"
 	}
 
 	if (Platform.OS !== "web") {
@@ -96,7 +96,7 @@ export async function searchPlaces(query: string, limit = 5): Promise<PlaceResul
 		q: normalized,
 		limit: String(limit),
 		addressdetails: "1",
-		"accept-language": "en"
+		"accept-language": "tr"
 	})
 
 	const places = await throttled(async () => {
@@ -105,7 +105,7 @@ export async function searchPlaces(query: string, limit = 5): Promise<PlaceResul
 		})
 
 		if (!response.ok) {
-			throw new AppError("Location search is unavailable. Try again.", response.status)
+			throw new AppError("Adres aranamadı. Tekrar dene.", response.status)
 		}
 
 		const data = (await response.json()) as NominatimPlace[]
@@ -135,7 +135,7 @@ export async function reverseGeocode(
 		format: "jsonv2",
 		lat: String(latitude),
 		lon: String(longitude),
-		"accept-language": "en"
+		"accept-language": "tr"
 	})
 
 	try {

@@ -12,6 +12,9 @@ export interface TripEvent {
 }
 
 export interface DriverOfferEvent {
+	fare?: number
+	pickup?: string
+	destination?: string
 	offerId: string
 	tripId: string
 	driverId: string

@@ -64,7 +64,7 @@ export function toAppError(error: unknown): AppError {
 
 		if (!error.response) {
 			return new AppError(
-				"Cannot reach the server. Check your connection and try again.",
+				"Sunucuya ulaşılamıyor. Bağlantını kontrol edip tekrar dene.",
 				0
 			)
 		}
@@ -72,7 +72,7 @@ export function toAppError(error: unknown): AppError {
 		const detail =
 			typeof data === "string"
 				? data
-				: data?.detail || data?.title || "The request could not be completed."
+				: data?.detail || data?.title || "İstek tamamlanamadı."
 
 		return new AppError(detail, status, fieldErrorsFrom(data))
 	}
@@ -81,5 +81,5 @@ export function toAppError(error: unknown): AppError {
 		return new AppError(error.message)
 	}
 
-	return new AppError("Something went wrong.")
+	return new AppError("Bir sorun oluştu.")
 }

@@ -16,7 +16,7 @@ import {
 import { confirmAction } from "@/lib/confirm"
 import { errorMessage } from "@/lib/errors"
 import { isValidEmail } from "@/lib/validation"
-import { colors, spacing, typography } from "@/theme/tokens"
+import { colors, radius, spacing, typography } from "@/theme/tokens"
 import { Ionicons } from "@expo/vector-icons"
 import { router, useFocusEffect } from "expo-router"
 import { useCallback, useState } from "react"
@@ -47,10 +47,10 @@ export default function CardsScreen() {
 	const [buyerEmail, setBuyerEmail] = useState("")
 	const [gsmNumber, setGsmNumber] = useState("")
 	const [city, setCity] = useState("")
-	const [country, setCountry] = useState("Turkey")
+	const [country, setCountry] = useState("Türkiye")
 	const [registrationAddress, setRegistrationAddress] = useState("")
 
-	const [cardAlias, setCardAlias] = useState("Personal")
+	const [cardAlias, setCardAlias] = useState("Kişisel")
 	const [expireYear, setExpireYear] = useState("")
 	const [expireMonth, setExpireMonth] = useState("")
 	const [cardNumber, setCardNumber] = useState("")
@@ -81,17 +81,17 @@ export default function CardsScreen() {
 
 	function submitBuyer() {
 		if (!buyerName.trim() || !buyerSurname.trim() || !identityNumber.trim()) {
-			setError("Name, surname, and identity number are required.")
+			setError("Ad, soyad ve kimlik numarası gerekli.")
 			return
 		}
 
 		if (!isValidEmail(buyerEmail)) {
-			setError("Enter a valid buyer email.")
+			setError("Geçerli bir e-posta gir.")
 			return
 		}
 
 		if (gsmNumber.trim() && !GSM_PATTERN.test(gsmNumber.trim())) {
-			setError("GSM number must contain 10–15 digits and may start with +.")
+			setError("Telefon numarası 10–15 rakam olmalı ve + ile başlayabilir.")
 			return
 		}
 
@@ -109,7 +109,7 @@ export default function CardsScreen() {
 				registrationAddress: registrationAddress.trim() || undefined
 			},
 			{
-				onSuccess: () => setSuccess("Buyer profile saved."),
+				onSuccess: () => setSuccess("Fatura bilgilerin kaydedildi."),
 				onError: (mutationError) => setError(errorMessage(mutationError))
 			}
 		)
@@ -123,19 +123,19 @@ export default function CardsScreen() {
 			!cardNumber.trim() ||
 			!cardHolderName.trim()
 		) {
-			setError("Fill in every card field.")
+			setError("Tüm kart bilgilerini gir.")
 			return
 		}
 
 		const month = Number(expireMonth)
 
 		if (!Number.isInteger(month) || month < 1 || month > 12) {
-			setError("Expiry month must be between 1 and 12.")
+			setError("Son kullanma ayı 1 ile 12 arasında olmalı.")
 			return
 		}
 
 		if (!/^[0-9]{13,19}$/.test(cardNumber.replace(/\s/g, ""))) {
-			setError("Card number must contain 13–19 digits.")
+			setError("Kart numarası 13–19 rakam olmalı.")
 			return
 		}
 
@@ -151,7 +151,7 @@ export default function CardsScreen() {
 			},
 			{
 				onSuccess: () => {
-					setSuccess("Card added and marked as default.")
+					setSuccess("Kart eklendi ve varsayılan olarak ayarlandı.")
 					setCardNumber("")
 					setCardHolderName("")
 					setExpireYear("")
@@ -164,9 +164,9 @@ export default function CardsScreen() {
 
 	async function confirmDeleteCard(cardId: string) {
 		const confirmed = await confirmAction(
-			"Delete card",
-			"Remove this card from your account?",
-			"Delete",
+			"Kartı sil",
+			"Bu kartı hesabından kaldırmak istiyor musun?",
+			"Sil",
 			true
 		)
 
@@ -184,22 +184,20 @@ export default function CardsScreen() {
 		<SafeAreaView style={styles.safeArea} edges={["top"]}>
 			<View style={styles.header}>
 				<BackButton onPress={goBack} />
+				<Text style={styles.headerTitle}>Ödeme yöntemleri</Text>
+				<View style={styles.headerSpacer} />
 			</View>
 
 			<KeyboardScreen contentContainerStyle={styles.container}>
-				<View style={styles.titleBlock}>
-					<Text style={styles.title}>Cards & buyer</Text>
-					<Text style={styles.subtitle}>
-						Payments are charged automatically to your default card when a trip
-						completes.
-					</Text>
-				</View>
+				<Text style={styles.subtitle}>
+					Yolculuk ücreti varsayılan kartından otomatik alınır.
+				</Text>
 
 				{error ? <Notice message={error} /> : null}
 				{success ? <Notice tone="success" message={success} /> : null}
 
 				{buyerQuery.isLoading ? (
-					<LoadingState message="Loading buyer profile…" />
+					<LoadingState message="Fatura bilgileri yükleniyor…" />
 				) : buyerQuery.isError ? (
 					<ErrorState
 						message={errorMessage(buyerQuery.error)}
@@ -210,18 +208,18 @@ export default function CardsScreen() {
 						<Card>
 							<View style={styles.cardHeader}>
 								<View style={styles.iconCircle}>
-									<Ionicons name="person-outline" size={18} color={colors.text} />
+									<Ionicons name="person" size={18} color={colors.text} />
 								</View>
-								<Text style={styles.cardTitle}>Buyer profile</Text>
+								<Text style={styles.cardTitle}>Fatura bilgileri</Text>
 							</View>
 							<View style={styles.row}>
-								<Text style={styles.label}>Name</Text>
+								<Text style={styles.label}>Ad</Text>
 								<Text style={styles.value}>
 									{buyer.name} {buyer.surname}
 								</Text>
 							</View>
 							<View style={styles.row}>
-								<Text style={styles.label}>Email</Text>
+								<Text style={styles.label}>E-posta</Text>
 								<Text style={styles.value}>{buyer.email}</Text>
 							</View>
 							{buyer.gsmNumber ? (
@@ -232,62 +230,10 @@ export default function CardsScreen() {
 							) : null}
 						</Card>
 
-						<Card>
-							<Text style={styles.cardTitle}>Add card</Text>
-							<TextField
-								label="Card alias"
-								placeholder="Personal"
-								value={cardAlias}
-								onChangeText={setCardAlias}
-							/>
-							<TextField
-								label="Card holder"
-								placeholder="Name on card"
-								value={cardHolderName}
-								onChangeText={setCardHolderName}
-								autoCapitalize="characters"
-							/>
-							<TextField
-								label="Card number"
-								placeholder="0000 0000 0000 0000"
-								value={cardNumber}
-								onChangeText={(value) => setCardNumber(formatCardNumber(value))}
-								keyboardType="number-pad"
-							/>
-							<View style={styles.rowInputs}>
-								<TextField
-									containerStyle={styles.flex}
-									label="Month"
-									placeholder="MM"
-									value={expireMonth}
-									onChangeText={setExpireMonth}
-									keyboardType="number-pad"
-									maxLength={2}
-								/>
-								<TextField
-									containerStyle={styles.flex}
-									label="Year"
-									placeholder="YYYY"
-									value={expireYear}
-									onChangeText={setExpireYear}
-									keyboardType="number-pad"
-									maxLength={4}
-								/>
-							</View>
-							<Button
-								title="Add card"
-								icon="add-outline"
-								onPress={submitCard}
-								loading={addCard.isPending}
-							/>
-							<Text style={styles.hint}>
-								New cards become the default automatically. Use “Set default” to
-								switch later.
-							</Text>
-						</Card>
+						<Text style={styles.sectionTitle}>Kayıtlı kartlar</Text>
 
 						{cardsQuery.isLoading ? (
-							<LoadingState message="Loading cards…" />
+							<LoadingState message="Kartlar yükleniyor…" />
 						) : cardsQuery.isError ? (
 							<ErrorState
 								message={errorMessage(cardsQuery.error)}
@@ -298,11 +244,7 @@ export default function CardsScreen() {
 								<Card key={card.id}>
 									<View style={styles.cardHeader}>
 										<View style={styles.iconCircle}>
-											<Ionicons
-												name="card-outline"
-												size={18}
-												color={colors.text}
-											/>
+											<Ionicons name="card" size={18} color={colors.text} />
 										</View>
 										<View style={styles.cardIdentity}>
 											<Text style={styles.cardTitle}>•••• {card.lastFour}</Text>
@@ -310,14 +252,14 @@ export default function CardsScreen() {
 										</View>
 										{card.isDefault ? (
 											<View style={styles.defaultBadge}>
-												<Text style={styles.defaultText}>Default</Text>
+												<Text style={styles.defaultText}>Varsayılan</Text>
 											</View>
 										) : null}
 									</View>
 									<View style={styles.cardActions}>
 										{!card.isDefault ? (
 											<Button
-												title="Set default"
+												title="Varsayılan yap"
 												variant="secondary"
 												size="sm"
 												style={styles.flex}
@@ -331,7 +273,7 @@ export default function CardsScreen() {
 											/>
 										) : null}
 										<Button
-											title="Delete"
+											title="Kaldır"
 											variant="secondary"
 											size="sm"
 											style={styles.flex}
@@ -346,72 +288,125 @@ export default function CardsScreen() {
 						) : (
 							<EmptyState
 								icon="card-outline"
-								title="No cards"
-								message="Add a card before requesting a paid ride."
+								title="Kayıtlı kart yok"
+								message="Araç çağırmadan önce kart ekle."
 							/>
 						)}
+
+						<Card>
+							<Text style={styles.cardTitle}>Ödeme kartı ekle</Text>
+							<TextField
+								label="Kart adı"
+								placeholder="Kişisel"
+								value={cardAlias}
+								onChangeText={setCardAlias}
+							/>
+							<TextField
+								label="Kart sahibi"
+								placeholder="Kart üzerindeki ad"
+								value={cardHolderName}
+								onChangeText={setCardHolderName}
+								autoCapitalize="characters"
+							/>
+							<TextField
+								label="Kart numarası"
+								placeholder="0000 0000 0000 0000"
+								value={cardNumber}
+								onChangeText={(value) => setCardNumber(formatCardNumber(value))}
+								keyboardType="number-pad"
+							/>
+							<View style={styles.rowInputs}>
+								<TextField
+									containerStyle={styles.flex}
+									label="Ay"
+									placeholder="MM"
+									value={expireMonth}
+									onChangeText={setExpireMonth}
+									keyboardType="number-pad"
+									maxLength={2}
+								/>
+								<TextField
+									containerStyle={styles.flex}
+									label="Yıl"
+									placeholder="YYYY"
+									value={expireYear}
+									onChangeText={setExpireYear}
+									keyboardType="number-pad"
+									maxLength={4}
+								/>
+							</View>
+							<Button
+								title="Kart ekle"
+								icon="add"
+								onPress={submitCard}
+								loading={addCard.isPending}
+							/>
+							<Text style={styles.hint}>
+								Yeni kartın varsayılan ödeme yöntemin olur.
+							</Text>
+						</Card>
 					</>
 				) : (
 					<Card>
-						<Text style={styles.cardTitle}>Buyer profile required</Text>
+						<Text style={styles.cardTitle}>Fatura bilgileri gerekli</Text>
 						<Text style={styles.hint}>
-							Add your billing details before adding a card.
+							Kart kaydetmek için fatura bilgilerini gir.
 						</Text>
 						<TextField
-							label="Name"
-							placeholder="Name"
+							label="Ad"
+							placeholder="Ad"
 							value={buyerName}
 							onChangeText={setBuyerName}
 						/>
 						<TextField
-							label="Surname"
-							placeholder="Surname"
+							label="Soyad"
+							placeholder="Soyad"
 							value={buyerSurname}
 							onChangeText={setBuyerSurname}
 						/>
 						<TextField
-							label="Identity number"
-							placeholder="Identity number"
+							label="Kimlik numarası"
+							placeholder="Kimlik numarası"
 							value={identityNumber}
 							onChangeText={setIdentityNumber}
 							keyboardType="number-pad"
 						/>
 						<TextField
-							label="Email"
-							placeholder="you@example.com"
+							label="E-posta"
+							placeholder="name@example.com"
 							value={buyerEmail}
 							onChangeText={setBuyerEmail}
 							keyboardType="email-address"
 							autoCapitalize="none"
 						/>
 						<TextField
-							label="GSM number (optional)"
+							label="Cep telefonu (isteğe bağlı)"
 							placeholder="+90 555 000 00 00"
 							value={gsmNumber}
 							onChangeText={setGsmNumber}
 							keyboardType="phone-pad"
 						/>
 						<TextField
-							label="City"
-							placeholder="City"
+							label="Şehir"
+							placeholder="Şehir"
 							value={city}
 							onChangeText={setCity}
 						/>
 						<TextField
-							label="Country"
-							placeholder="Country"
+							label="Ülke"
+							placeholder="Ülke"
 							value={country}
 							onChangeText={setCountry}
 						/>
 						<TextField
-							label="Registration address"
-							placeholder="Registration address"
+							label="Adres"
+							placeholder="Adres"
 							value={registrationAddress}
 							onChangeText={setRegistrationAddress}
 							multiline
 						/>
 						<Button
-							title="Save buyer profile"
+							title="Bilgileri kaydet"
 							onPress={submitBuyer}
 							loading={saveBuyer.isPending}
 						/>
@@ -428,27 +423,36 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.background
 	},
 	header: {
-		paddingHorizontal: spacing.xxl,
-		paddingTop: spacing.xs
+		flexDirection: "row",
+		alignItems: "center",
+		justifyContent: "space-between",
+		paddingHorizontal: spacing.lg,
+		paddingVertical: spacing.sm,
+		borderBottomWidth: 1,
+		borderBottomColor: colors.border
+	},
+	headerTitle: {
+		fontSize: 18,
+		fontWeight: "700",
+		color: colors.text
+	},
+	headerSpacer: {
+		width: 44
 	},
 	container: {
-		padding: spacing.xxl,
+		padding: spacing.xl,
 		gap: spacing.lg,
 		paddingBottom: 48
-	},
-	titleBlock: {
-		gap: spacing.xs
-	},
-	title: {
-		fontSize: typography.title,
-		fontWeight: "700",
-		letterSpacing: -0.5,
-		color: colors.text
 	},
 	subtitle: {
 		fontSize: typography.body,
 		lineHeight: 22,
 		color: colors.muted
+	},
+	sectionTitle: {
+		fontSize: 18,
+		fontWeight: "700",
+		color: colors.text
 	},
 	cardHeader: {
 		flexDirection: "row",
@@ -460,15 +464,15 @@ const styles = StyleSheet.create({
 		gap: 2
 	},
 	iconCircle: {
-		width: 36,
-		height: 36,
-		borderRadius: 18,
-		backgroundColor: colors.surfaceMuted,
+		width: 38,
+		height: 38,
+		borderRadius: 19,
+		backgroundColor: colors.surfaceSubtle,
 		alignItems: "center",
 		justifyContent: "center"
 	},
 	cardTitle: {
-		fontSize: typography.heading,
+		fontSize: 18,
 		fontWeight: "700",
 		color: colors.text
 	},
@@ -507,14 +511,14 @@ const styles = StyleSheet.create({
 	},
 	defaultBadge: {
 		paddingHorizontal: spacing.sm,
-		paddingVertical: spacing.xs,
-		borderRadius: 999,
-		backgroundColor: colors.surfaceMuted
+		paddingVertical: 4,
+		borderRadius: radius.pill,
+		backgroundColor: colors.successSoft
 	},
 	defaultText: {
 		fontSize: typography.caption,
 		fontWeight: "700",
-		color: colors.text
+		color: colors.success
 	},
 	cardActions: {
 		flexDirection: "row",

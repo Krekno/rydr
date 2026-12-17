@@ -38,7 +38,7 @@ export function useDriverLocationPinger({
 
 				if (permission.status !== Location.PermissionStatus.GRANTED) {
 					if (!cancelled) {
-						setError("Location permission is required to share your position.")
+						setError("Konum paylaşmak için izin gerekli.")
 					}
 					return
 				}
@@ -63,7 +63,7 @@ export function useDriverLocationPinger({
 					setError(
 						pingError instanceof Error
 							? pingError.message
-							: "Unable to update your location."
+							: "Konum güncellenemedi."
 					)
 				}
 			}

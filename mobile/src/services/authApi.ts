@@ -26,7 +26,7 @@ async function requestRefresh(): Promise<AuthResponse> {
 	const refreshToken = await tokenStorage.getRefreshToken()
 
 	if (!refreshToken) {
-		throw new AppError("Your session has expired. Please sign in again.", 401)
+		throw new AppError("Oturumun sona erdi. Tekrar giriş yap.", 401)
 	}
 
 	try {
@@ -42,7 +42,7 @@ async function requestRefresh(): Promise<AuthResponse> {
 	} catch (error) {
 		if (isAxiosError(error)) {
 			throw new AppError(
-				"Your session has expired. Please sign in again.",
+				"Oturumun sona erdi. Tekrar giriş yap.",
 				error.response?.status ?? 401
 			)
 		}

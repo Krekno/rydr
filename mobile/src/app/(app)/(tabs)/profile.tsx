@@ -1,3 +1,4 @@
+import { DEMO } from "@/lib/demo"
 import { Button } from "@/components/ui/Button"
 import { Card } from "@/components/ui/Card"
 import { KeyboardScreen } from "@/components/ui/KeyboardScreen"
@@ -14,7 +15,7 @@ import {
 	isValidPassword,
 	isValidPhoneNumber
 } from "@/lib/validation"
-import { colors, spacing, typography } from "@/theme/tokens"
+import { colors, radius, spacing, typography } from "@/theme/tokens"
 import { Ionicons } from "@expo/vector-icons"
 import { router } from "expo-router"
 import { useState } from "react"
@@ -28,7 +29,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context"
 
 export default function ProfileScreen() {
-	const { user, driverProfile, signOut, refreshProfile } = useSession()
+	const { user, driverProfile, isDriver, signOut, refreshProfile } = useSession()
 	const realtime = useRealtime()
 
 	const [firstName, setFirstName] = useState(user?.firstName ?? "")
@@ -41,7 +42,6 @@ export default function ProfileScreen() {
 
 	const [saving, setSaving] = useState(false)
 	const [changingPassword, setChangingPassword] = useState(false)
-	const [applying, setApplying] = useState(false)
 	const [refreshing, setRefreshing] = useState(false)
 	const [error, setError] = useState<string | null>(null)
 	const [refreshError, setRefreshError] = useState<string | null>(null)
@@ -49,13 +49,13 @@ export default function ProfileScreen() {
 
 	function validateProfile(): string | null {
 		if (!firstName.trim() || !lastName.trim()) {
-			return "First and last name are required."
+			return "Ad ve soyad gerekli."
 		}
 		if (!isValidCountryCode(countryCode)) {
-			return "Country code must look like +90."
+			return "Ülke kodunu +90 biçiminde gir."
 		}
 		if (!isValidPhoneNumber(phoneNumber)) {
-			return "Phone number must contain 7–15 digits."
+			return "Telefon numarası 7–15 rakam olmalı."
 		}
 		return null
 	}
@@ -80,7 +80,7 @@ export default function ProfileScreen() {
 				phoneNumber: phoneNumber.trim()
 			})
 			await refreshProfile()
-			setSuccess("Profile updated.")
+			setSuccess("Profil güncellendi.")
 		} catch (requestError) {
 			setError(errorMessage(requestError))
 		} finally {
@@ -90,7 +90,7 @@ export default function ProfileScreen() {
 
 	async function changePassword() {
 		if (!currentPassword || !isValidPassword(newPassword)) {
-			setError("Enter your current password and a new password of at least 8 characters.")
+			setError("Mevcut şifreni ve en az 8 karakterlik yeni şifreni gir.")
 			setSuccess(null)
 			return
 		}
@@ -106,7 +106,7 @@ export default function ProfileScreen() {
 			})
 			setCurrentPassword("")
 			setNewPassword("")
-			setSuccess("Password changed.")
+			setSuccess("Şifre değiştirildi.")
 		} catch (requestError) {
 			setError(errorMessage(requestError))
 		} finally {
@@ -114,37 +114,11 @@ export default function ProfileScreen() {
 		}
 	}
 
-	async function confirmBecomeDriver() {
-		const confirmed = await confirmAction(
-			"Become a driver",
-			"This changes your account role to driver. You can still request rides.",
-			"Apply"
-		)
-
-		if (!confirmed) {
-			return
-		}
-
-		setApplying(true)
-		setError(null)
-		setSuccess(null)
-
-		try {
-			await api.post("/api/drivers/apply")
-			await refreshProfile()
-			setSuccess("Driver application created. Waiting for verification.")
-		} catch (requestError) {
-			setError(errorMessage(requestError))
-		} finally {
-			setApplying(false)
-		}
-	}
-
 	async function confirmSignOut() {
 		const confirmed = await confirmAction(
-			"Log out",
-			"Are you sure you want to log out?",
-			"Log out",
+			"Çıkış yap",
+			"Çıkış yapmak istediğine emin misin?",
+			"Çıkış yap",
 			true
 		)
 
@@ -187,97 +161,126 @@ export default function ProfileScreen() {
 					/>
 				}
 			>
-				<View style={styles.header}>
-					<Text style={styles.brand}>rydr</Text>
-					<Text style={styles.title}>Profile</Text>
-					<Text style={styles.subtitle}>{user.email}</Text>
+				{/* Uber Account Hero Header */}
+				<View style={styles.heroHeader}>
+					<View style={styles.heroText}>
+						<Text style={styles.title}>
+							{user.firstName} {user.lastName}
+						</Text>
+						<Text style={styles.subtitle}>{user.email}</Text>
+						<View style={styles.badgesRow}>
+							<View style={styles.modePill}>
+								<Text style={styles.modeText}>
+									{isDriver ? "Sürücü" : "Yolcu"}
+								</Text>
+							</View>
+						</View>
+					</View>
+
+					<View style={styles.avatar}>
+						<Ionicons name="person" size={28} color={colors.primaryText} />
+					</View>
+				</View>
+
+				{/* Uber Quick Action Tiles */}
+				<View style={styles.tilesRow}>
+					<Pressable
+						style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+						onPress={() => router.push(isDriver ? "/driver/vehicles" : "/payment")}
+					>
+						<Ionicons name={isDriver ? "car-outline" : "wallet-outline"} size={24} color={colors.text} />
+						<Text style={styles.tileLabel}>{isDriver ? "Araçlarım" : "Cüzdan"}</Text>
+					</Pressable>
+
+					<Pressable
+						style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+						onPress={() => router.push("/trips")}
+					>
+						<Ionicons name="receipt-outline" size={24} color={colors.text} />
+						<Text style={styles.tileLabel}>{isDriver ? "Kazançlar" : "Yolculuklar"}</Text>
+					</Pressable>
+
+					<Pressable
+						style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+						onPress={() => router.push(isDriver ? "/driver/history" : "/")}
+					>
+						<Ionicons name="car-sport-outline" size={24} color={colors.text} />
+						<Text style={styles.tileLabel}>{isDriver ? "Sürüşlerim" : "Ana sayfa"}</Text>
+					</Pressable>
 				</View>
 
 				{error ? <Notice message={error} /> : null}
 				{refreshError ? <Notice message={refreshError} /> : null}
 				{success ? <Notice tone="success" message={success} /> : null}
 
+				{/* Driver / Live Status Card */}
 				<Card>
 					<View style={styles.cardHeader}>
-						<Text style={styles.cardTitle}>Account</Text>
-						<View style={styles.modePill}>
-							<Text style={styles.modeText}>
-								{driverProfile ? "Rider & driver" : "Rider"}
-							</Text>
-						</View>
+						<Text style={styles.cardTitle}>Hesap durumu</Text>
+						{driverProfile ? <StatusPill status={driverProfile.status} /> : null}
 					</View>
 
 					<View style={styles.row}>
-						<Text style={styles.label}>Driver status</Text>
-						{driverProfile ? (
-							<StatusPill status={driverProfile.status} />
-						) : (
-							<Text style={styles.value}>Not registered</Text>
-						)}
+						<Text style={styles.label}>Canlı bağlantı</Text>
+						<Text style={styles.value}>{DEMO ? "Demo" : realtime.connected ? "Bağlı" : "Bağlı değil"}</Text>
 					</View>
 
 					{driverProfile ? (
-						<View style={styles.row}>
-							<Text style={styles.label}>Verification</Text>
-							<Text style={styles.value}>
-								{driverProfile.isVerified ? "Verified" : "Pending"}
-							</Text>
-						</View>
-					) : null}
-
-					<View style={styles.row}>
-						<Text style={styles.label}>Live updates</Text>
-						<Text style={styles.value}>{realtime.status}</Text>
-					</View>
-
-					{driverProfile ? (
-						<Text style={styles.hint}>
-							Open the Drive tab for the driver dashboard.
-						</Text>
-					) : (
 						<>
-							<Text style={styles.hint}>
-								Rider features stay available after you apply to drive.
-							</Text>
+							<View style={styles.row}>
+								<Text style={styles.label}>Sürücü onayı</Text>
+								<Text style={styles.value}>
+									{driverProfile.isVerified ? "Onaylandı" : "İnceleniyor"}
+								</Text>
+							</View>
 							<Button
-								title="Apply to drive"
-								icon="car-outline"
+								title="Sürücü panelini aç"
+								icon="navigate"
 								variant="secondary"
-								onPress={confirmBecomeDriver}
-								loading={applying}
+								onPress={() => router.push("/")}
 							/>
 						</>
-					)}
+					) : null}
 				</Card>
 
-				<Card>
-					<Text style={styles.cardTitle}>Payments</Text>
-					<Text style={styles.hint}>
-						View ride receipts and manage your buyer profile and cards.
-					</Text>
-					<Button
-						title="Payments & cards"
-						icon="card-outline"
-						variant="secondary"
+				{!isDriver && (
+					<Pressable
+						style={({ pressed }) => pressed && styles.pressed}
 						onPress={() => router.push("/payment")}
-					/>
-				</Card>
+					>
+						<Card>
+							<View style={styles.menuRow}>
+								<View style={styles.menuIcon}>
+									<Ionicons name="card" size={20} color={colors.text} />
+								</View>
+								<View style={styles.menuTextCol}>
+									<Text style={styles.menuTitle}>Ödemeler ve kartlar</Text>
+									<Text style={styles.hint}>
+										Kartlarını, fatura bilgilerini ve makbuzlarını yönet
+									</Text>
+								</View>
+								<Ionicons name="chevron-forward" size={18} color={colors.subtle} />
+							</View>
+						</Card>
+					</Pressable>
+				)}
 
+				{/* Personal Information */}
 				<Card>
-					<Text style={styles.cardTitle}>Personal information</Text>
+					<Text style={styles.cardTitle}>Kişisel bilgiler</Text>
 
 					<View style={styles.rowInputs}>
 						<TextField
 							containerStyle={styles.flex}
-							label="First name"
-							placeholder="First name"
+							label="Ad"
+							placeholder="Ad"
 							value={firstName}
 							onChangeText={setFirstName}
 						/>
 						<TextField
 							containerStyle={styles.flex}
-							label="Last name"
-							placeholder="Last name"
+							label="Soyad"
+							placeholder="Soyad"
 							value={lastName}
 							onChangeText={setLastName}
 						/>
@@ -286,7 +289,7 @@ export default function ProfileScreen() {
 					<View style={styles.rowInputs}>
 						<TextField
 							containerStyle={styles.countryCode}
-							label="Code"
+							label="Kod"
 							placeholder="+90"
 							value={countryCode}
 							onChangeText={setCountryCode}
@@ -294,50 +297,52 @@ export default function ProfileScreen() {
 						/>
 						<TextField
 							containerStyle={styles.flex}
-							label="Phone number"
-							placeholder="Phone number"
+							label="Telefon numarası"
+							placeholder="Telefon numarası"
 							value={phoneNumber}
 							onChangeText={setPhoneNumber}
 							keyboardType="phone-pad"
 						/>
 					</View>
 
-					<Button title="Save profile" onPress={saveProfile} loading={saving} />
+					<Button title="Profili kaydet" onPress={saveProfile} loading={saving} />
 				</Card>
 
+				{/* Security & Password */}
 				<Card>
-					<Text style={styles.cardTitle}>Password</Text>
+					<Text style={styles.cardTitle}>Güvenlik</Text>
 
 					<TextField
-						label="Current password"
-						placeholder="Current password"
+						label="Mevcut şifre"
+						placeholder="Mevcut şifre"
 						value={currentPassword}
 						onChangeText={setCurrentPassword}
 						secureTextEntry
 					/>
 					<TextField
-						label="New password"
-						placeholder="At least 8 characters"
+						label="Yeni şifre"
+						placeholder="En az 8 karakter"
 						value={newPassword}
 						onChangeText={setNewPassword}
 						secureTextEntry
 					/>
 
 					<Button
-						title="Change password"
+						title="Şifreyi değiştir"
 						variant="secondary"
 						onPress={changePassword}
 						loading={changingPassword}
 					/>
 				</Card>
 
+				{/* Sign out */}
 				<Pressable
 					accessibilityRole="button"
-					style={({ pressed }) => [styles.logout, pressed && styles.logoutPressed]}
+					style={({ pressed }) => [styles.logout, pressed && styles.pressed]}
 					onPress={confirmSignOut}
 				>
 					<Ionicons name="log-out-outline" size={20} color={colors.danger} />
-					<Text style={styles.logoutText}>Log out</Text>
+					<Text style={styles.logoutText}>Çıkış yap</Text>
 				</Pressable>
 			</KeyboardScreen>
 		</SafeAreaView>
@@ -350,28 +355,75 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.background
 	},
 	container: {
-		padding: spacing.xxl,
+		padding: spacing.xl,
 		gap: spacing.lg,
 		paddingBottom: 48
 	},
-	header: {
-		gap: spacing.xs
+	heroHeader: {
+		flexDirection: "row",
+		justifyContent: "space-between",
+		alignItems: "center",
+		gap: spacing.md,
+		paddingTop: spacing.sm
 	},
-	brand: {
-		fontSize: 16,
-		fontWeight: "800",
-		letterSpacing: -0.4,
-		color: colors.text
+	heroText: {
+		flex: 1,
+		gap: 4
 	},
 	title: {
-		fontSize: typography.title,
-		fontWeight: "700",
-		letterSpacing: -0.5,
+		fontSize: typography.hero,
+		fontWeight: "800",
+		letterSpacing: -0.8,
 		color: colors.text
 	},
 	subtitle: {
-		fontSize: typography.body,
+		fontSize: typography.label,
 		color: colors.muted
+	},
+	badgesRow: {
+		flexDirection: "row",
+		gap: spacing.xs,
+		marginTop: 4
+	},
+	modePill: {
+		paddingHorizontal: spacing.md,
+		paddingVertical: 4,
+		borderRadius: radius.pill,
+		backgroundColor: colors.surfaceSubtle
+	},
+	modeText: {
+		fontSize: typography.caption,
+		fontWeight: "700",
+		color: colors.text
+	},
+	avatar: {
+		width: 64,
+		height: 64,
+		borderRadius: 32,
+		backgroundColor: colors.primary,
+		alignItems: "center",
+		justifyContent: "center"
+	},
+	tilesRow: {
+		flexDirection: "row",
+		gap: spacing.sm
+	},
+	tile: {
+		flex: 1,
+		backgroundColor: colors.surfaceSubtle,
+		borderRadius: radius.lg,
+		paddingVertical: spacing.lg,
+		alignItems: "center",
+		justifyContent: "center",
+		gap: 6
+	},
+	tileLabel: {
+		fontSize: 13,
+		fontWeight: "700",
+		color: colors.text
+	},
+	pressed: {
+		opacity: 0.7
 	},
 	cardHeader: {
 		flexDirection: "row",
@@ -380,20 +432,9 @@ const styles = StyleSheet.create({
 		gap: spacing.md
 	},
 	cardTitle: {
-		fontSize: typography.heading,
+		fontSize: 18,
 		fontWeight: "700",
 		color: colors.text
-	},
-	modePill: {
-		paddingHorizontal: spacing.md,
-		paddingVertical: spacing.xs,
-		borderRadius: 999,
-		backgroundColor: colors.surfaceMuted
-	},
-	modeText: {
-		fontSize: typography.caption,
-		fontWeight: "600",
-		color: colors.muted
 	},
 	row: {
 		flexDirection: "row",
@@ -407,13 +448,35 @@ const styles = StyleSheet.create({
 	},
 	value: {
 		fontSize: typography.label,
-		fontWeight: "600",
+		fontWeight: "700",
 		color: colors.text
 	},
 	hint: {
 		fontSize: typography.label,
 		lineHeight: 19,
 		color: colors.muted
+	},
+	menuRow: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: spacing.md
+	},
+	menuIcon: {
+		width: 42,
+		height: 42,
+		borderRadius: radius.md,
+		backgroundColor: colors.surfaceSubtle,
+		alignItems: "center",
+		justifyContent: "center"
+	},
+	menuTextCol: {
+		flex: 1,
+		gap: 2
+	},
+	menuTitle: {
+		fontSize: 16,
+		fontWeight: "700",
+		color: colors.text
 	},
 	rowInputs: {
 		flexDirection: "row",
@@ -430,19 +493,13 @@ const styles = StyleSheet.create({
 		alignItems: "center",
 		justifyContent: "center",
 		gap: spacing.sm,
-		minHeight: 48,
-		paddingVertical: spacing.md,
-		borderRadius: 12,
-		borderWidth: 1,
-		borderColor: colors.border,
-		backgroundColor: colors.surface
-	},
-	logoutPressed: {
-		opacity: 0.6
+		minHeight: 52,
+		borderRadius: radius.md,
+		backgroundColor: colors.dangerSoft
 	},
 	logoutText: {
 		color: colors.danger,
 		fontSize: typography.body,
-		fontWeight: "600"
+		fontWeight: "700"
 	}
 })

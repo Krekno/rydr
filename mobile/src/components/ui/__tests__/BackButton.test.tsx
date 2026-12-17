@@ -6,7 +6,7 @@ describe("BackButton", () => {
 		const onPress = jest.fn()
 		const { getByLabelText } = await render(<BackButton onPress={onPress} />)
 
-		fireEvent.press(getByLabelText("Go back"))
+		fireEvent.press(getByLabelText("Geri dön"))
 
 		expect(onPress).toHaveBeenCalledTimes(1)
 	})

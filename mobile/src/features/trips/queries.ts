@@ -1,5 +1,6 @@
+import { DEMO } from "@/lib/demo"
 import { toAppError } from "@/lib/errors"
-import type { PageResponse, Trip } from "@/types/trip"
+import { isActiveTrip, type PageResponse, type Trip } from "@/types/trip"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
 	cancelTrip,
@@ -25,6 +26,7 @@ export const tripKeys = {
 export function useActiveTrip() {
 	return useQuery({
 		queryKey: tripKeys.active,
+		refetchInterval: query => DEMO && query.state.data ? 2000 : false,
 		queryFn: async () => {
 			try {
 				return await getActiveTrip()
@@ -41,6 +43,7 @@ export function useActiveTrip() {
 export function useTripHistory(page = 0, size = 20) {
 	return useQuery<PageResponse<Trip>>({
 		queryKey: tripKeys.history(page, size),
+		staleTime: DEMO ? 0 : 15000,
 		queryFn: () => getTripHistory(page, size)
 	})
 }
@@ -56,6 +59,7 @@ export function useTrip(tripId: string | undefined) {
 	return useQuery({
 		queryKey: tripKeys.detail(tripId ?? "missing"),
 		queryFn: () => getTrip(tripId as string),
+		refetchInterval: query => DEMO && query.state.data && isActiveTrip(query.state.data) ? 1000 : false,
 		enabled: Boolean(tripId)
 	})
 }

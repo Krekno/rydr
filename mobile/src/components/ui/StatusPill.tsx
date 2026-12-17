@@ -2,29 +2,36 @@ import { colors, radius, spacing, typography } from "@/theme/tokens"
 import { StyleSheet, Text, View } from "react-native"
 import type { TripStatus } from "@/types/trip"
 
-const statusColors: Record<TripStatus | string, string> = {
-	REQUESTED: colors.muted,
-	DRIVER_ASSIGNED: colors.text,
-	DRIVER_ARRIVED: colors.warning,
-	IN_PROGRESS: colors.warning,
-	COMPLETED: colors.success,
-	CANCELLED: colors.danger,
-	NO_DRIVER_AVAILABLE: colors.danger,
-	AVAILABLE: colors.success,
-	OFFLINE: colors.subtle,
-	ON_TRIP: colors.warning,
-	PENDING: colors.warning,
-	SUCCESS: colors.success,
-	FAILED: colors.danger
+const statusConfig: Record<TripStatus | string, { color: string; bg: string }> = {
+	REQUESTED: { color: colors.accentBlue, bg: colors.accentBlueSoft },
+	DRIVER_ASSIGNED: { color: colors.accentBlue, bg: colors.accentBlueSoft },
+	DRIVER_ARRIVED: { color: colors.warning, bg: colors.warningSoft },
+	IN_PROGRESS: { color: colors.success, bg: colors.successSoft },
+	COMPLETED: { color: colors.success, bg: colors.successSoft },
+	CANCELLED: { color: colors.danger, bg: colors.dangerSoft },
+	NO_DRIVER_AVAILABLE: { color: colors.danger, bg: colors.dangerSoft },
+	AVAILABLE: { color: colors.success, bg: colors.successSoft },
+	OFFLINE: { color: colors.subtle, bg: colors.surfaceSubtle },
+	ON_TRIP: { color: colors.accentBlue, bg: colors.accentBlueSoft },
+	PENDING: { color: colors.warning, bg: colors.warningSoft },
+	SUCCESS: { color: colors.success, bg: colors.successSoft },
+	FAILED: { color: colors.danger, bg: colors.dangerSoft }
+}
+
+const labels: Record<string, string> = {
+	REQUESTED: "Sürücü aranıyor", DRIVER_ASSIGNED: "Sürücü yolda", DRIVER_ARRIVED: "Sürücü geldi",
+	IN_PROGRESS: "Yolda", COMPLETED: "Tamamlandı", CANCELLED: "İptal edildi",
+	NO_DRIVER_AVAILABLE: "Sürücü bulunamadı", AVAILABLE: "Çevrimiçi", OFFLINE: "Çevrimdışı",
+	ON_TRIP: "Yolculukta", PENDING: "Bekliyor", SUCCESS: "Başarılı", FAILED: "Başarısız"
 }
 
 export function StatusPill({ status }: { status: TripStatus | string }) {
-	const color = statusColors[status] ?? colors.muted
+	const cfg = statusConfig[status] ?? { color: colors.muted, bg: colors.surfaceSubtle }
 
 	return (
-		<View style={[styles.pill, { backgroundColor: `${color}14` }]}>
-			<View style={[styles.dot, { backgroundColor: color }]} />
-			<Text style={[styles.text, { color }]}>{status.replaceAll("_", " ")}</Text>
+		<View style={[styles.pill, { backgroundColor: cfg.bg }]}>
+			<View style={[styles.dot, { backgroundColor: cfg.color }]} />
+			<Text style={[styles.text, { color: cfg.color }]}>{labels[status] ?? status.replaceAll("_", " ")}</Text>
 		</View>
 	)
 }
@@ -36,7 +43,7 @@ const styles = StyleSheet.create({
 		alignSelf: "flex-start",
 		borderRadius: radius.pill,
 		paddingHorizontal: spacing.md,
-		paddingVertical: spacing.xs,
+		paddingVertical: 5,
 		gap: spacing.xs
 	},
 	dot: {
@@ -47,6 +54,6 @@ const styles = StyleSheet.create({
 	text: {
 		fontSize: typography.caption,
 		fontWeight: "700",
-		letterSpacing: 0.4
+		letterSpacing: 0.3
 	}
 })

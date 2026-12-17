@@ -446,3 +446,5 @@ STOMP destinations:
 | `/user/queue/offers` | Private trip offers for the authenticated driver |
 | `/topic/trips/{tripId}/driver-location` | Live driver location for an authorized trip participant |
 | `/app/location.ping` | Driver location update over STOMP |
+ cd .\mobile\   
+npx expo start --go

@@ -3,7 +3,7 @@ export interface Rating {
 	tripId: string
 	driverId: string
 	customerId: string
-	score: number
+	score?: number
 	comment: string | null
 	createdAt: string
 }
@@ -11,12 +11,12 @@ export interface Rating {
 export interface CreateRatingPayload {
 	tripId: string
 	driverId: string
-	score: number
+	score?: number
 	comment?: string
 }
 
 export interface UpdateRatingPayload {
 	ratingId: string
-	score: number
+	score?: number
 	comment?: string
 }

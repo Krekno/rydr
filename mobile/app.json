@@ -7,7 +7,7 @@
     "icon": "./assets/images/icon.png",
     "scheme": "rydr",
     "userInterfaceStyle": "light",
-    "backgroundColor": "#F6F6F3",
+    "backgroundColor": "#FFFFFF",
     "ios": {
       "icon": "./assets/images/icon.png",
       "supportsTablet": false,
@@ -32,7 +32,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F6F6F3",
+          "backgroundColor": "#000000",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 180
         }
