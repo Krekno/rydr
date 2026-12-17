@@ -13,7 +13,8 @@ Implemented:
   - full-screen three-step flow: choose pickup, choose destination, review trip
   - MapLibre map with OpenFreeMap light style
   - map-based pickup and destination selection with reverse geocoding
-  - current location, address search, or manual pickup fallback
+  - current location or address search alternatives
+  - explicit Next buttons between pickup, destination, and review steps
   - GPS accuracy display
   - Nominatim destination search
   - route polyline, distance, duration, and fare estimate

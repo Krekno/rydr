@@ -57,16 +57,12 @@ export default function BookingScreen() {
 	const [pickup, setPickup] = useState<Pickup | null>(null)
 	const [destination, setDestination] = useState<PlaceResult | null>(null)
 	const [searchQuery, setSearchQuery] = useState("")
-	const [manualLatitude, setManualLatitude] = useState("")
-	const [manualLongitude, setManualLongitude] = useState("")
-	const [showManualPickup, setShowManualPickup] = useState(false)
 	const [error, setError] = useState<string | null>(null)
 
 	const goToStep = useCallback((nextStep: BookingStep) => {
 		setStep(nextStep)
 		setSearchQuery("")
 		setError(null)
-		setShowManualPickup(false)
 	}, [])
 
 	useEffect(() => {
@@ -196,7 +192,6 @@ export default function BookingScreen() {
 				label: fallbackLabel,
 				accuracy: null
 			})
-			goToStep("destination")
 
 			try {
 				const label = await reverseGeocode(point.latitude, point.longitude)
@@ -223,7 +218,6 @@ export default function BookingScreen() {
 			longitude: point.longitude,
 			type: "map"
 		})
-		goToStep("review")
 
 		try {
 			const label = await reverseGeocode(point.latitude, point.longitude)
@@ -251,13 +245,11 @@ export default function BookingScreen() {
 				label: place.displayName,
 				accuracy: null
 			})
-			goToStep("destination")
 			return
 		}
 
 		if (step === "destination") {
 			setDestination(place)
-			goToStep("review")
 		}
 	}
 
@@ -276,32 +268,6 @@ export default function BookingScreen() {
 			label: current.address ?? "Current location",
 			accuracy: current.accuracy
 		})
-		goToStep("destination")
-	}
-
-	function setManualPickup() {
-		const latitude = Number(manualLatitude.replace(",", "."))
-		const longitude = Number(manualLongitude.replace(",", "."))
-
-		if (
-			!Number.isFinite(latitude) ||
-			!Number.isFinite(longitude) ||
-			Math.abs(latitude) > 90 ||
-			Math.abs(longitude) > 180
-		) {
-			setError("Enter a valid pickup latitude and longitude.")
-			return
-		}
-
-		clearDestinationIfPickupChanged({ latitude, longitude })
-		setError(null)
-		setPickup({
-			latitude,
-			longitude,
-			label: `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`,
-			accuracy: null
-		})
-		goToStep("destination")
 	}
 
 	function requestRide() {
@@ -343,9 +309,9 @@ export default function BookingScreen() {
 
 	const promptSubtitle =
 		step === "pickup"
-			? "Tap the map to set your pickup location."
+			? "Tap the map or search to set pickup, then continue."
 			: step === "destination"
-				? "Tap the map to set where you are going."
+				? "Tap the map or search to set destination, then continue."
 				: "Check the route and fare before requesting."
 
 	function renderSearchResults() {
@@ -411,49 +377,26 @@ export default function BookingScreen() {
 
 				{renderSearchResults()}
 
-				<Pressable
-					accessibilityRole="button"
-					style={styles.manualToggle}
-					onPress={() => setShowManualPickup((visible) => !visible)}
-				>
-					<Text style={styles.manualToggleText}>
-						{showManualPickup
-							? "Hide coordinate entry"
-							: "Enter coordinates manually"}
-					</Text>
-					<Ionicons
-						name={showManualPickup ? "chevron-up" : "chevron-down"}
-						size={18}
-						color={colors.muted}
-					/>
-				</Pressable>
-
-				{showManualPickup ? (
-					<View style={styles.manualSection}>
-						<View style={styles.manualRow}>
-							<TextField
-								containerStyle={styles.flex}
-								placeholder="Latitude"
-								value={manualLatitude}
-								onChangeText={setManualLatitude}
-								keyboardType="numeric"
-							/>
-							<TextField
-								containerStyle={styles.flex}
-								placeholder="Longitude"
-								value={manualLongitude}
-								onChangeText={setManualLongitude}
-								keyboardType="numeric"
-							/>
+				{pickup ? (
+					<View style={styles.placeRow}>
+						<View style={styles.placeIcon}>
+							<Ionicons name="location-outline" size={18} color={colors.text} />
 						</View>
-						<Button
-							title="Use manual pickup"
-							variant="secondary"
-							size="sm"
-							onPress={setManualPickup}
-						/>
+						<View style={styles.placeText}>
+							<Text style={styles.cardLabel}>SELECTED PICKUP</Text>
+							<Text style={styles.placeTitle} numberOfLines={2}>
+								{pickup.label}
+							</Text>
+						</View>
 					</View>
 				) : null}
+
+				<Button
+					title="Next"
+					icon="arrow-forward"
+					onPress={() => goToStep("destination")}
+					disabled={!pickup}
+				/>
 			</>
 		)
 	}
@@ -482,6 +425,27 @@ export default function BookingScreen() {
 				/>
 
 				{renderSearchResults()}
+
+				{destination ? (
+					<View style={styles.placeRow}>
+						<View style={styles.placeIcon}>
+							<Ionicons name="flag-outline" size={18} color={colors.text} />
+						</View>
+						<View style={styles.placeText}>
+							<Text style={styles.cardLabel}>SELECTED DESTINATION</Text>
+							<Text style={styles.placeTitle} numberOfLines={2}>
+								{destination.displayName}
+							</Text>
+						</View>
+					</View>
+				) : null}
+
+				<Button
+					title="Next"
+					icon="arrow-forward"
+					onPress={() => goToStep("review")}
+					disabled={!destination}
+				/>
 			</>
 		)
 	}
@@ -842,27 +806,6 @@ const styles = StyleSheet.create({
 	attribution: {
 		fontSize: typography.caption,
 		color: colors.subtle
-	},
-	manualToggle: {
-		flexDirection: "row",
-		alignItems: "center",
-		justifyContent: "space-between",
-		minHeight: 40
-	},
-	manualToggleText: {
-		fontSize: typography.label,
-		fontWeight: "600",
-		color: colors.muted
-	},
-	manualSection: {
-		gap: spacing.sm
-	},
-	manualRow: {
-		flexDirection: "row",
-		gap: spacing.sm
-	},
-	flex: {
-		flex: 1
 	},
 	muted: {
 		fontSize: typography.body,
