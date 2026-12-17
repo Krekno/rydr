@@ -1,14 +1,54 @@
-import { reverseGeocode } from "@/features/geocoding/nominatim"
 import * as Location from "expo-location"
 import { useCallback, useState } from "react"
 
-export type LocationStatus = "idle" | "loading" | "ready" | "denied" | "error"
+import type { CurrentLocation, LocationStatus } from "./useCurrentLocation.types"
 
-export interface CurrentLocation {
-	latitude: number
-	longitude: number
-	accuracy: number | null
-	address: string | null
+export type { CurrentLocation, LocationStatus } from "./useCurrentLocation.types"
+
+const LOCATION_TIMEOUT_MS = 6000
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+	return new Promise<T>((resolve, reject) => {
+		const timer = setTimeout(() => {
+			reject(
+				new Error(
+					"Could not get a location fix. Check that location services are enabled and try again."
+				)
+			)
+		}, timeoutMs)
+
+		promise.then(
+			(value) => {
+				clearTimeout(timer)
+				resolve(value)
+			},
+			(error) => {
+				clearTimeout(timer)
+				reject(error)
+			}
+		)
+	})
+}
+
+async function getPositionWithFallback(): Promise<Location.LocationObject> {
+	const lastKnown = await Location.getLastKnownPositionAsync({
+		maxAge: 24 * 60 * 60_000,
+		requiredAccuracy: 5000
+	}).catch(() => null)
+
+	try {
+		return await withTimeout(
+			Location.getCurrentPositionAsync({
+				accuracy: Location.Accuracy.Balanced
+			}),
+			LOCATION_TIMEOUT_MS
+		)
+	} catch (error) {
+		if (lastKnown) {
+			return lastKnown
+		}
+		throw error
+	}
 }
 
 export function useCurrentLocation() {
@@ -21,6 +61,13 @@ export function useCurrentLocation() {
 		setError(null)
 
 		try {
+			const servicesEnabled = await Location.hasServicesEnabledAsync()
+			if (!servicesEnabled) {
+				setStatus("error")
+				setError("Location services are turned off. Enable location and try again.")
+				return null
+			}
+
 			const permission = await Location.requestForegroundPermissionsAsync()
 
 			if (permission.status !== Location.PermissionStatus.GRANTED) {
@@ -29,19 +76,12 @@ export function useCurrentLocation() {
 				return null
 			}
 
-			const position = await Location.getCurrentPositionAsync({
-				accuracy: Location.Accuracy.Balanced
-			})
-
-			const latitude = position.coords.latitude
-			const longitude = position.coords.longitude
-			const address = await reverseGeocode(latitude, longitude)
+			const position = await getPositionWithFallback()
 
 			const current: CurrentLocation = {
-				latitude,
-				longitude,
-				accuracy: position.coords.accuracy ?? null,
-				address
+				latitude: position.coords.latitude,
+				longitude: position.coords.longitude,
+				accuracy: position.coords.accuracy ?? null
 			}
 
 			setLocation(current)

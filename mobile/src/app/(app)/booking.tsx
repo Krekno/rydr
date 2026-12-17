@@ -265,9 +265,24 @@ export default function BookingScreen() {
 		setPickup({
 			latitude: current.latitude,
 			longitude: current.longitude,
-			label: current.address ?? "Current location",
+			label: `${current.latitude.toFixed(5)}, ${current.longitude.toFixed(5)}`,
 			accuracy: current.accuracy
 		})
+
+		try {
+			const label = await reverseGeocode(current.latitude, current.longitude)
+			if (label) {
+				setPickup((pickupState) =>
+					pickupState &&
+					pickupState.latitude === current.latitude &&
+					pickupState.longitude === current.longitude
+						? { ...pickupState, label }
+						: pickupState
+				)
+			}
+		} catch {
+			// Keep the coordinate fallback when reverse geocoding is unavailable.
+		}
 	}
 
 	function requestRide() {
